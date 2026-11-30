@@ -13,7 +13,7 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../.."),
-        .package(url: "https://github.com/Aemi-Studio/aemi.git", revision: "4a09fe9f7d8a0d3d3b0b406456e842eb7064a654")
+        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "3086356640a9d5128a5fb460058c84c8ef1e7530")
     ],
     targets: [
         .executableTarget(
@@ -34,7 +34,7 @@ let package = Package(
             dependencies: [
                 .product(name: "MarkdownLookKit", package: "AemiMarkdown"),
                 .product(name: "AemiMarkdown", package: "AemiMarkdown"),
-                .product(name: "AemiTestKit", package: "aemi"), .product(name: "AemiIO", package: "aemi")
+                .product(name: "AemiTestKit", package: "Aemi"), .product(name: "AemiIO", package: "Aemi")
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6), .enableUpcomingFeature("InternalImportsByDefault"),

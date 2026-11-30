@@ -8,15 +8,15 @@ let package = Package(
     platforms: [.macOS(.v15)],
     dependencies: [
         .package(path: "../.."),
-        .package(url: "https://github.com/Aemi-Studio/aemi.git", revision: "4a09fe9f7d8a0d3d3b0b406456e842eb7064a654")
+        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "3086356640a9d5128a5fb460058c84c8ef1e7530")
     ],
     targets: [
         .executableTarget(
             name: "MarkdownBench",
             dependencies: [
                 .product(name: "AemiMarkdown", package: "AemiMarkdown"),
-                .product(name: "CAemiTestKitMalloc", package: "aemi"),
-                .product(name: "AemiMetrics", package: "aemi")
+                .product(name: "CAemiTestKitMalloc", package: "Aemi"),
+                .product(name: "AemiMetrics", package: "Aemi")
             ]
         )
     ]
