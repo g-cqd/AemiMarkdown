@@ -12,6 +12,6 @@ a model must pass, and its `.buggy.cfg` (the behaviour of the first implementati
 What the models do not cover: the block structure rules (containers, lazy continuation, list looseness), which the specification examples and the differential tests
 against cmark and commonmark.js check on real input instead; and the inline algorithms.
 
-`modeler` (g-cqd/modeler) generated the class diagram and a skeleton TLA+ module per type; its `check` found nothing, `states` found no state machine, and the
+`fcheck` (g-cqd/fcheck, formerly `modeler`) generated the class diagram and a skeleton TLA+ module per type; its `check` found nothing, `states` found no state machine, and the
 skeletons were not used: they model each method as an unconstrained write of its variables, which cannot state a protocol. Two things it did not see are reported in `~/Public/formal`.
 Lean 4 is not used: it is not installed, and the properties above are finite, which TLC decides.
