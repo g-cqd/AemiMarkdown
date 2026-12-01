@@ -71,12 +71,17 @@ let documentationDependencies: [Package.Dependency] =
 let package = Package(
     name: "AemiMarkdown",
     platforms: [.macOS(.v15), .iOS(.v18), .tvOS(.v18), .watchOS(.v11), .visionOS(.v2)],
-    products: [.library(name: "AemiMarkdown", targets: ["AemiMarkdown"])] + lookProducts,
+    products: [
+        .library(name: "AemiMarkdown", targets: ["AemiMarkdown"]),
+        .library(name: "AemiHTMLEntities", targets: ["AemiHTMLEntities"])
+    ] + lookProducts,
     dependencies: [aemiDependency, hmmmlDependency, regexDependency] + lookDependencies + documentationDependencies,
     targets: [
+        .target(name: "AemiHTMLEntities", swiftSettings: kernelSettings),
         .target(
             name: "AemiMarkdown",
             dependencies: [
+                "AemiHTMLEntities",
                 .product(name: "AemiFrontMatter", package: "AemiHMMML"),
                 .product(name: "AemiKernel", package: "Aemi"),
                 .product(name: "AemiKernels", package: "Aemi")
