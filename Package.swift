@@ -18,7 +18,7 @@ let aemiDependency: Package.Dependency = .package(
 )
 let hmmmlDependency: Package.Dependency = .package(
     url: "https://github.com/g-cqd/AemiHMMML.git",
-    revision: "d61a87d352f7b55cd7ef277ef0a19d7ac703915b"
+    revision: "8190b977b332bc199dfead2d575158a650142e71"
 )
 let regexDependency: Package.Dependency = .package(
     url: "https://github.com/g-cqd/AemiRegex.git",
@@ -28,7 +28,7 @@ let regexDependency: Package.Dependency = .package(
 #if os(macOS)
     let lookDependencies: [Package.Dependency] = [
         .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "187719d3903755a410f5894e251851fb2eb52aaf"),
-        .package(url: "https://github.com/g-cqd/AemiMermaid.git", revision: "5aaa707cfd98eb8f79637b0d0771bdd2fce299a3"),
+        .package(url: "https://github.com/g-cqd/AemiMermaid.git", revision: "c992c44d23b94f899254b0c50a1b545948cbc805"),
         .package(url: "https://github.com/g-cqd/AemiTextUI.git", revision: "aebc2c6341367ee06f6fdc4a91fe81d41a12deee")
     ]
     let lookProducts: [Product] = [.library(name: "MarkdownLookKit", targets: ["MarkdownLookKit"])]
