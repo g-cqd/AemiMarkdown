@@ -61,7 +61,10 @@ PAGES_PER_SITE = 260      # per documentation site, spread across its sections
 
 
 def get(url, timeout=40):
+    if not url.startswith(("https://", "http://")):
+        raise ValueError(f"unsupported URL scheme: {url}")
     req = urllib.request.Request(url, headers={"User-Agent": AGENT})
+    # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read(), r.headers.get("content-type", "")
 
