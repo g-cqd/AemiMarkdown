@@ -48,16 +48,9 @@ public enum EntityTable {
     /// The code points of `key` (the name, with its `;` if it has one), or nil.
     public static func lookup(in input: [UInt8], start: Int, length: Int) -> Entity? {
         guard length >= 2, length <= longestName else { return nil }
-        let range = ranges[Int(input[start])]
-        var low = range.lowerBound
-        var high = range.upperBound - 1
-        while low <= high {
-            let middle = (low + high) / 2
-            let order = compare(input, start, length, at: lineStarts[middle])
-            if order == 0 { return entity(at: lineStarts[middle] + length + 1) }
-            if order < 0 { high = middle - 1 } else { low = middle + 1 }
+        return binarySearch(firstByte: input[start], keyLength: length) { lineStart in
+            compare(input, start, length, at: lineStart)
         }
-        return nil
     }
 
     /// The code points of a semicolon-terminated entity `name` (without `&` or `;`), or nil. Allocates nothing.
@@ -65,13 +58,24 @@ public enum EntityTable {
     public static func lookupSemicolon(_ name: some RandomAccessCollection<UInt8>) -> Entity? {
         let count = name.count
         guard count >= 2, count < longestName, let first = name.first else { return nil }
-        let range = ranges[Int(first)]
+        return binarySearch(firstByte: first, keyLength: count + 1) { lineStart in
+            compareSemicolon(name, at: lineStart)
+        }
+    }
+
+    private static func binarySearch(
+        firstByte: UInt8,
+        keyLength: Int,
+        compare: (Int) -> Int
+    ) -> Entity? {
+        let range = ranges[Int(firstByte)]
         var low = range.lowerBound
         var high = range.upperBound - 1
         while low <= high {
             let middle = (low + high) / 2
-            let order = compareSemicolon(name, at: lineStarts[middle])
-            if order == 0 { return entity(at: lineStarts[middle] + count + 2) }
+            let lineStart = lineStarts[middle]
+            let order = compare(lineStart)
+            if order == 0 { return entity(at: lineStart + keyLength + 1) }
             if order < 0 { high = middle - 1 } else { low = middle + 1 }
         }
         return nil
