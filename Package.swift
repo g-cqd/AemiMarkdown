@@ -16,6 +16,10 @@ let aemiDependency: Package.Dependency = .package(
     url: "https://github.com/g-cqd/Aemi.git",
     revision: "1bd9267f1c39dc1cb8b40dd0dd5360d02c4c331b"
 )
+let htmlDependency: Package.Dependency = .package(
+    url: "https://github.com/g-cqd/AemiHTML.git",
+    revision: "ab7a5891d23603f39bdbe0574e4573a3233ab65a"
+)
 let hmmmlDependency: Package.Dependency = .package(
     url: "https://github.com/g-cqd/AemiHMMML.git",
     revision: "64a8f2bcea06b4edf9c96bed8d5b35431c06c001"
@@ -72,16 +76,15 @@ let package = Package(
     name: "AemiMarkdown",
     platforms: [.macOS(.v15), .iOS(.v18), .tvOS(.v18), .watchOS(.v11), .visionOS(.v2)],
     products: [
-        .library(name: "AemiMarkdown", targets: ["AemiMarkdown"]),
-        .library(name: "AemiHTMLEntities", targets: ["AemiHTMLEntities"])
+        .library(name: "AemiMarkdown", targets: ["AemiMarkdown"])
     ] + lookProducts,
-    dependencies: [aemiDependency, hmmmlDependency, regexDependency] + lookDependencies + documentationDependencies,
+    dependencies: [aemiDependency, htmlDependency, hmmmlDependency, regexDependency] + lookDependencies
+        + documentationDependencies,
     targets: [
-        .target(name: "AemiHTMLEntities", swiftSettings: kernelSettings),
         .target(
             name: "AemiMarkdown",
             dependencies: [
-                "AemiHTMLEntities",
+                .product(name: "AemiHTMLEntities", package: "AemiHTML"),
                 .product(name: "AemiFrontMatter", package: "AemiHMMML"),
                 .product(name: "AemiKernel", package: "Aemi"),
                 .product(name: "AemiKernels", package: "Aemi")
@@ -92,6 +95,7 @@ let package = Package(
             name: "AemiMarkdownTests",
             dependencies: [
                 "AemiMarkdown",
+                .product(name: "AemiHTML", package: "AemiHTML"),
                 .product(name: "AemiFrontMatter", package: "AemiHMMML"),
                 .product(name: "AemiHMMMLCore", package: "AemiHMMML"),
                 .product(name: "AemiTOML", package: "AemiHMMML"),
