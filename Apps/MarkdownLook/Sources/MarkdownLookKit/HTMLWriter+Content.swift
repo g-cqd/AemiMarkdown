@@ -30,10 +30,11 @@ extension HTMLWriter {
                 writeSource(node.range)
             case .entity: write(document.decode(node.range))
             case .htmlInline:
-                if SafeHTML.isLineBreak(document.source[node.range]) {
-                    out += "<br>\n"
-                } else {
-                    writeSource(node.range, smart: false)
+                switch SafeHTML.inlineTag(document.source[node.range]) {
+                    case .lineBreak: out += "<br>\n"
+                    case .comment: break
+                    case .script(let script, let opens): out += opens ? "<\(script.name)>" : "</\(script.name)>"
+                    case nil: writeSource(node.range, smart: false)
                 }
             case .softBreak: out += codeDepth > 0 ? " " : "\n"
             case .hardBreak: out += "<br>\n"
@@ -101,7 +102,8 @@ extension HTMLWriter {
         codeLineCount = 0
         if isHTML {
             let raw = String(decoding: code, as: UTF8.self)
-            if handleDetailsHTMLBlock(raw) { return }
+            // A block of comments shows nothing.
+            if SafeHTML.isOnlyComments(raw) || handleDetailsHTMLBlock(raw) { return }
             if !detailsFrames.isEmpty, let top = detailsFrames.last, stack.count == top.stackDepth {
                 _ = prepareDetailsForBlock(kind: .codeBlock)
             }

@@ -23,8 +23,11 @@ struct NativeInline {
     private var inLink = false
     private var autolinkKind: Int?
     private var smart: SmartPunctuation?
-    /// Drops a soft break or leading spaces right after an HTML `<br>` tag (matching HTML whitespace collapsing).
+    /// Drops a soft break or leading spaces right after an HTML `<br>` tag or a comment after a space (matching HTML
+    /// whitespace collapsing).
     private var trimAfterBreak = false
+    /// The `<sub>` and `<sup>` open, innermost last.
+    private var scripts: [SafeHTML.Script] = []
 
     init(smartPunctuation: Bool) { smart = smartPunctuation ? SmartPunctuation() : nil }
 
@@ -107,12 +110,19 @@ struct NativeInline {
                 trimAfterBreak = false
                 append(String(decoding: document.decode(node.range), as: UTF8.self))
             case .htmlInline:
-                if SafeHTML.isLineBreak(document.source[node.range]) {
-                    append("\n")
-                    trimAfterBreak = true
-                } else {
-                    trimAfterBreak = false
-                    append(text(node.range))
+                switch SafeHTML.inlineTag(document.source[node.range]) {
+                    case .lineBreak:
+                        append("\n")
+                        trimAfterBreak = true
+                    case .comment:
+                        // Hidden, it leaves the spaces at its sides as one, as a page collapses them.
+                        if string.characters.last?.isWhitespace == true { trimAfterBreak = true }
+                    case .script(let script, opens: true): scripts.append(script)
+                    case .script(let script, opens: false):
+                        if let open = scripts.lastIndex(of: script) { scripts.remove(at: open) }
+                    case nil:
+                        trimAfterBreak = false
+                        append(text(node.range))
                 }
             case .softBreak:
                 if trimAfterBreak {
@@ -173,6 +183,7 @@ struct NativeInline {
             run.foregroundColor = NativeTheme.secondary
         }
         if image > 0 { run.foregroundColor = NativeTheme.secondary }
+        if let script = scripts.last { run[ScriptKey.self] = script }
         if let link { run.link = link }
         string.append(run)
     }

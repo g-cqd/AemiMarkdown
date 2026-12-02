@@ -6,6 +6,8 @@ internal import Foundation
 /// - Inline `<br>` (including `<br/>`, `<br />`, any ASCII case, no attributes) becomes a line break in prose and table cells.
 /// - Block `<details>` (with optional `open` attribute), `<summary>…</summary>`, and `</details>` become a collapsible
 ///   disclosure panel whose body renders Markdown normally.
+/// - Inline `<sub>` and `<sup>` (no attributes) set text below and above the line; a comment, inline or a block of
+///   comments, shows nothing (`SafeHTML+Inline.swift`).
 ///
 /// Every other HTML tag, attribute, or malformed construct stays literal text — nothing from the document is ever echoed
 /// unescaped into HTML or allowed to carry arbitrary attributes or scripts.

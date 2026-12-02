@@ -105,6 +105,8 @@ public enum ViewerStyle {
         .footnote p { margin: 0; } .footnote .label { color: var(--tertiary); font-variant-numeric: tabular-nums; }
         .footnote .back { color: var(--tertiary); text-decoration: none; } .footnote .back:hover { color: var(--link); }
         sup.fn { font-size: 0.75em; line-height: 0; } sup.fn a { text-decoration: none; color: var(--link); padding: 0 0.1em; }
+        sub, sup:not(.fn) { font-size: 0.75em; line-height: 0; position: relative; vertical-align: baseline; }
+        sub { bottom: -0.25em; } sup:not(.fn) { top: -0.5em; }
         :target { background: var(--tint); border-radius: var(--radius-s); }
         .source { opacity: 0.75; }
         """

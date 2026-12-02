@@ -52,6 +52,12 @@ struct PageTextRenderer: TextRenderer {
                     raised.draw(run)
                     continue
                 }
+                if let shifted = run[ShiftedRun.self] {
+                    var moved = context
+                    moved.translateBy(x: 0, y: -shifted.offset)
+                    moved.draw(run)
+                    continue
+                }
                 context.draw(run)
                 if run[LinkUnderline.self] != nil {
                     let bounds = run.typographicBounds
@@ -97,6 +103,7 @@ enum NativeRichText {
             plain.inlinePresentationIntent = nil
             plain.strikethroughStyle = nil
             plain.foregroundColor = nil
+            plain[ScriptKey.self] = nil
             let intent = run.inlinePresentationIntent ?? []
             let isEdged = intent.contains(.code) || (run.link.flatMap(NativeLink.parse)?.scheme == NativeLink.note)
             if isEdged { map.append(written) }
@@ -116,6 +123,11 @@ enum NativeRichText {
             if run.strikethroughStyle != nil { piece = piece.strikethrough(true, color: NativeTheme.secondary) }
             if run.strikethroughStyle != nil || run.foregroundColor != nil {
                 piece = piece.foregroundColor(NativeTheme.secondary)
+            }
+            if let script = run[ScriptKey.self] {
+                let shifted = ShiftedRun.of(script, size: size)
+                piece = piece.font(fonts.font(.text, size: shifted.size)).customAttribute(shifted.run)
+                needsRenderer = true
             }
             if let link = run.link {
                 let isNote = NativeLink.parse(link)?.scheme == NativeLink.note

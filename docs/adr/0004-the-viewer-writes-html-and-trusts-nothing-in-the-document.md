@@ -10,7 +10,7 @@ the system font and light and dark appearance without a view of our own, and SVG
 ## Decision
 
 1. **`MarkdownLookKit` turns the event stream into HTML** in one pass, with the open elements on an explicit stack (no recursion). Mermaid fences become inline SVG from `AemiMermaidSVG`.
-2. **Nothing the document says is markup.** Text and attribute values are escaped, with controls and bidirectional controls dropped; raw HTML is shown as text; a link keeps its destination only when
+2. **Nothing the document says is markup.** Text and attribute values are escaped, with controls and bidirectional controls dropped; raw HTML is shown as text, but for a closed set of inert tags with no attribute (`SafeHTML`): `<br>`, `<details>` with `<summary>`, `<sub>` and `<sup>`, and comments, which show nothing; a link keeps its destination only when
    the scheme is `http`, `https` or `mailto` (or there is none), read as a browser reads it; images are named and never loaded; no script is written, and the preview needs none. The reply also
    needs no network.
 3. **Typography is one style sheet** of the system font at 13 px, a line of 1.4 and a measure of 42 em, with light and dark by `prefers-color-scheme`; smart punctuation is applied to prose only.
