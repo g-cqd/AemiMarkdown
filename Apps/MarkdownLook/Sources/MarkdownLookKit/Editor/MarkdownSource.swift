@@ -55,6 +55,18 @@ public final class MarkdownSource: NSObject, @MainActor NSTextStorageDelegate {
     /// A Mermaid file is one diagram, not Markdown.
     public var isDiagram: Bool { content == .diagram }
 
+    /// Checks a task-list item off or on again at byte `offset` (`[ ]` ↔ `[x]`) as one undoable edit.
+    /// Returns `false` when the bytes at `offset` are no longer a task checkbox marker.
+    @discardableResult
+    public func toggleTask(at offset: Int) -> Bool {
+        let bytes = Array(text.utf8)
+        guard let (range, replacement) = NativeMarker.toggle(in: bytes, at: offset) else { return false }
+        let start = String(decoding: bytes[..<range.lowerBound], as: UTF8.self).utf16.count
+        let end = start + range.count
+        _ = apply(MarkdownEdit(range: start ..< end, replacement: replacement, selection: end ..< end))
+        return true
+    }
+
     /// The page, as the rows a native view draws: made when asked for, once for each state of the text and the settings.
     /// Whoever reads it is told of the next change. Plain text has none.
     /// - Complexity: O(the document) when the text or the settings changed since it was last asked for, O(1) otherwise.

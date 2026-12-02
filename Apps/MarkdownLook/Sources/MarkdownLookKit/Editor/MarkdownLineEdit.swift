@@ -47,7 +47,7 @@ enum MarkdownLineEdit {
                     return lines.dropFirst().dropLast().map(\.text)
                 }
                 return ["```"] + lines.map(\.text) + ["```"]
-            case .bold, .italic, .strikethrough, .code, .link: return lines.map(\.text)
+            case .bold, .italic, .strikethrough, .code, .link, .table: return lines.map(\.text)
         }
     }
 

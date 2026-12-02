@@ -103,6 +103,67 @@ public struct MarkdownDocument: Sendable {
         MarkdownEvents(blocks: blocks, inlines: inlines, slots: block.slots)
     }
 
+    /// Byte offsets where each top-level block piece starts (`0`, then the start of each subsequent
+    /// non-empty top-level block), suitable for block-aware three-way merging and chunking.
+    /// - Complexity: O(the number of top-level blocks).
+    public var topLevelBlockStarts: [Int] {
+        guard !source.isEmpty else { return [] }
+        var starts = [0]
+        var first = true
+        for block in topLevelBlocks where !block.sourceRange.isEmpty {
+            defer { first = false }
+            let start = block.sourceRange.lowerBound
+            if !first, start > starts[starts.count - 1] { starts.append(start) }
+        }
+        return starts
+    }
+
+    /// Plain text of the document's first Markdown heading (ATX or Setext), ignoring YAML/TOML/JSON
+    /// front matter and `#` comments inside fenced code blocks, or `nil` when the document has no
+    /// non-empty heading.
+    public var firstHeadingText: String? {
+        var insideHeading = false
+        var textBytes: [UInt8] = []
+        for event in events {
+            switch event {
+                case .enter(let node) where node.kind == .heading:
+                    insideHeading = true
+                case .exit(let node) where node.kind == .heading:
+                    var lo = 0
+                    var hi = textBytes.count
+                    while lo < hi,
+                        textBytes[lo] == 0x20 || textBytes[lo] == 0x09 || textBytes[lo] == 0x0A
+                            || textBytes[lo] == 0x0D
+                    {
+                        lo += 1
+                    }
+                    while hi > lo,
+                        textBytes[hi - 1] == 0x20 || textBytes[hi - 1] == 0x09
+                            || textBytes[hi - 1] == 0x0A || textBytes[hi - 1] == 0x0D
+                    {
+                        hi -= 1
+                    }
+                    if lo < hi { return String(decoding: textBytes[lo ..< hi], as: UTF8.self) }
+                    insideHeading = false
+                    textBytes.removeAll(keepingCapacity: true)
+                case .leaf(let node) where insideHeading:
+                    switch node.kind {
+                        case .text, .codeSpan:
+                            if !node.range.isEmpty {
+                                textBytes.append(contentsOf: source[node.range])
+                            }
+                        case .softBreak, .hardBreak:
+                            textBytes.append(0x20)
+                        default:
+                            break
+                    }
+                default:
+                    break
+            }
+        }
+        return nil
+    }
+
     /// How many slots the block tape holds. For tests and benchmarks.
     public var blockSlotCount: Int { blocks.count }
     /// How many slots the inline tape holds. For tests and benchmarks.

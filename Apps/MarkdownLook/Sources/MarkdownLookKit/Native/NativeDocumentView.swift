@@ -324,11 +324,18 @@ public struct NativeDocumentColumn: View {
     let document: NativeDocument
     let settings: ViewerSettings
     let lazy: Bool
+    let includeVerticalMargins: Bool
 
-    public init(document: NativeDocument, settings: ViewerSettings, lazy: Bool = false) {
+    public init(
+        document: NativeDocument,
+        settings: ViewerSettings,
+        lazy: Bool = false,
+        includeVerticalMargins: Bool = true
+    ) {
         self.document = document
         self.settings = settings
         self.lazy = lazy
+        self.includeVerticalMargins = includeVerticalMargins
     }
 
     public var body: some View {
@@ -342,8 +349,8 @@ public struct NativeDocumentColumn: View {
         }
         .environment(\.pageFonts, NativeFonts(settings.fonts))
         .padding(.horizontal, size * 2.5)
-        .padding(.top, size * 3.5)
-        .padding(.bottom, size * 5)
+        .padding(.top, includeVerticalMargins ? size * 3.5 : 0)
+        .padding(.bottom, includeVerticalMargins ? size * 5 : 0)
     }
 
     @ViewBuilder private func rows(_ size: CGFloat) -> some View {
