@@ -44,5 +44,5 @@ fn main() {
     options.extension.strikethrough = true;
     options.extension.tasklist = true;
     options.extension.footnotes = true;
-    measure("comrak", "0.40", &docs, rounds, &only, &|d| comrak::markdown_to_html(d, &options).len());
+    measure("comrak", "1.2", &docs, rounds, &only, &|d| comrak::markdown_to_html(d, &options).len());
 }

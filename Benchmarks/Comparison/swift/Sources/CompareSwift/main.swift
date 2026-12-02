@@ -2,6 +2,7 @@ import AemiMarkdown
 import Foundation
 import Markdown
 import MarkdownLookKit
+import RemodexTextKit
 
 // Every engine reads the same files, converts each to HTML (or, where it has no HTML writer, to its tree), for `rounds` rounds on one thread; the best round's CPU time is the figure.
 // usage: CompareSwift DIR [--rounds N] [--engine NAME]
@@ -75,7 +76,8 @@ measure("aemimarkdown-html", "local", "html") { bytes in
     renderer.body(MarkdownParser.parse(bytes), embedsDiagramStyle: false).utf8.count
 }
 // The writer alone: the documents are parsed once, outside the timing, so the figure is the cost of events to HTML (the bytes are those of the source, so MB/s compares with the rows above).
-let parsedDocuments: [MarkdownDocument] = only == "aemimarkdown-write" ? documents.map { MarkdownParser.parse($0) } : []
+let parsesForWrite = only == nil || only == "aemimarkdown-write"
+let parsedDocuments: [MarkdownDocument] = parsesForWrite ? documents.map { MarkdownParser.parse($0) } : []
 var writeIndex = 0
 measure("aemimarkdown-write", "local", "write") { _ in
     defer { writeIndex = (writeIndex + 1) % Swift.max(1, parsedDocuments.count) }
@@ -95,4 +97,17 @@ measure("swift-markdown-html", "ea1d88b", "html") { bytes in
 measure("foundation-attributedstring", "system", "tree") { bytes in
     let text = String(decoding: bytes, as: UTF8.self)
     return ((try? AttributedString(markdown: text)) ?? AttributedString()).characters.count
+}
+// Styled text, the job of a native viewer: Markdown to attributed runs a SwiftUI view draws. Not comparable with the `html` rows. AemiMarkdown builds MarkdownLook's native model (rows of
+// `AttributedString`, diagrams, highlighting and smart punctuation off); RemodexTextKit runs the parser its `StructuredText` and settled `StreamingText` use (Foundation's
+// `AttributedString(markdown:)`, then its pattern expansion; while a message streams it appends raw text and parses nothing, so that path has no parse to measure).
+measure("aemimarkdown-native", "local", "styled") { bytes in
+    NativeDocument(MarkdownParser.parse(bytes), settings: plain).rows.count
+}
+let remodexParser = AttributedStringMarkdownParser.markdown()
+measure("remodextextkit", "0.5.1", "styled") { bytes in
+    MainActor.assumeIsolated {
+        let text = String(decoding: bytes, as: UTF8.self)
+        return ((try? remodexParser.attributedString(for: text)) ?? AttributedString()).characters.count
+    }
 }

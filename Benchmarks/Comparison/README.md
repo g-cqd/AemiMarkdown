@@ -9,7 +9,7 @@ round's **CPU time**, not wall time, so that other work on the machine does not 
 
 | Folder | Engines | Notes |
 |---|---|---|
-| `swift/` | AemiMarkdown, swift-markdown (cmark-gfm in C under a Swift tree), Foundation's `AttributedString(markdown:)` | AemiMarkdown is measured twice: building its tree (`-parse`, which is what the others' "tree" rows also do, and which is lazy over a tape) and writing HTML (`-html`, the viewer's writer with diagrams, highlighting and smart punctuation off) |
+| `swift/` | AemiMarkdown, swift-markdown (cmark-gfm in C under a Swift tree), Foundation's `AttributedString(markdown:)`, RemodexTextKit | AemiMarkdown is measured twice: building its tree (`-parse`, which is what the others' "tree" rows also do, and which is lazy over a tape) and writing HTML (`-html`, the viewer's writer with diagrams, highlighting and smart punctuation off) |
 | `rust/` | pulldown-cmark, comrak | GFM tables, strikethrough, task lists and footnotes on |
 | `node/` | markdown-it, marked, commonmark.js | CPU time of the process (it includes the garbage collector's threads) |
 | `python/` | cmarkgfm (cmark-gfm in C), mistune, Python-Markdown | each alone, one round, with a time limit; Python-Markdown did not finish the corpus in nine minutes (under 0.15 MB/s) and is reported as that |
@@ -27,6 +27,9 @@ Benchmarks/Comparison/run.py --python /tmp/venv/bin/python --json results.jsonl
 
 - Engines do **not** produce the same HTML: they differ on raw HTML, on how much whitespace they keep, on extensions (autolinks, heading ids, syntax classes) and on escaping. Output bytes are in the
   JSON (`output_bytes`) so a large gap can be checked against a large difference in output. The conformance of AemiMarkdown is stated by its own suites (every CommonMark 0.31.2 and GFM example).
+- The `styled` rows turn Markdown into the attributed text a native view draws, and stop before layout: AemiMarkdown builds MarkdownLook's `NativeDocument` (rows of `AttributedString`), RemodexTextKit
+  runs `AttributedStringMarkdownParser.markdown()` (Foundation's `AttributedString(markdown:)`, then its pattern expansion), the parser of its `StructuredText` and of a settled `StreamingText`. They
+  compare with each other, not with the `html` or `tree` rows.
 - The `tree` rows (AemiMarkdown, swift-markdown, Foundation) stop before HTML; they are shown to tell the cost of parsing from the cost of writing, and are not comparable with the `html` rows.
 - One machine, one run, a corpus of documentation and READMEs (not chat messages, which are what `MarkdownBench`'s other table uses). A different corpus, chip or toolchain moves the figures; the
   ordering of engines more than the figures themselves is what to look at. Versions are in the output.
@@ -92,3 +95,44 @@ The output is byte for byte the same on all 1,996 files of the golden dump after
 
 Two things tried that did not pay. **The line scan.** The profile showed the SIMD scan for line endings (`adf_index_of_set`, one call per line) at 12 to 13% of the parse's *time*, so the kernel that finds every line ending of a stretch in one pass (`AemiKernels.positions`) looked like the fix; the instruction count did not move and the throughput did not either (149 to 152 MB/s with it, 130 to 153 without, at a load of 16). The time is memory, not instructions: that scan is the first touch of the input's bytes, and any scan would pay it. Reverted. An instruction count cannot see a stall, and a wall-clock figure at that load cannot see a few percent: it took the two together to say that this was a stall and not work.
 
+
+## RemodexTextKit, and the rivals at their latest releases (2026-12-03)
+
+Apple M3, macOS 27.2.1, the same 998 documents (84.5 MB), best of five rounds of thread CPU time (Python: one round); load average 4 to 11 during the run. comrak moves to 1.2, markdown-it to 15
+and marked to 18; the others were current. RemodexTextKit is 0.5.1 (`c3b5006`). The harness had stopped building (MarkdownLookKit is now a product of the root package) and a full run trapped
+(`aemimarkdown-write` indexed documents parsed only under `--engine aemimarkdown-write`); both are fixed.
+
+| Engine | Version | Does | MB/s |
+|---|---|---|---:|
+| AemiMarkdown, the writer alone | local | write | 352.5 |
+| pulldown-cmark (Rust) | 0.13 | html | 301.1 |
+| AemiMarkdown, parse only | local | tree | 223.0 |
+| AemiMarkdown, viewer HTML writer, as bytes | local | html | 136.8 |
+| comrak (Rust) | 1.2 | html | 134.7 |
+| **AemiMarkdown, viewer HTML writer** | local | html | 130.5 |
+| cmark-gfm (C, via cmarkgfm) | 2025.10.22 | html | 95.1 |
+| swift-markdown, parse only | ea1d88b | tree | 20.5 |
+| markdown-it | 15.0.3 | html | 20.2 |
+| commonmark.js | 0.31.2 | html | 17.9 |
+| marked | 18.4.0 | html | 13.0 |
+| **AemiMarkdown, MarkdownLook native model** | local | styled | 12.3 |
+| swift-markdown, HTMLFormatter | ea1d88b | html | 11.4 |
+| **RemodexTextKit** | 0.5.1 | styled | 3.9 |
+| mistune | 3.4.0 | html | 3.9 |
+| Foundation `AttributedString(markdown:)` | system | tree | 3.8 |
+| Python-Markdown | 3.11.4 | html | did not finish in 600 s |
+
+The 170 documents under 4 KB (2.7 KB on average, the size of a chat message), twenty rounds:
+
+| Engine | Does | µs per document | MB/s |
+|---|---|---:|---:|
+| AemiMarkdown, parse only | tree | 23.6 | 119.0 |
+| AemiMarkdown, viewer HTML writer | html | 52.9 | 53.0 |
+| AemiMarkdown, MarkdownLook native model | styled | 219.4 | 12.8 |
+| swift-markdown, parse only | tree | 230.8 | 12.2 |
+| RemodexTextKit | styled | 488.9 | 5.7 |
+| Foundation `AttributedString(markdown:)` | tree | 586.0 | 4.8 |
+
+What it says: as an HTML engine AemiMarkdown is level with comrak, ahead of cmark-gfm, and behind pulldown-cmark. RemodexTextKit costs what Foundation's parser costs (its output has the same 66,506,191
+characters; its pattern expansion adds nothing measurable without syntax extensions), and AemiMarkdown's native model is about three times faster on the whole corpus and about twice as fast on
+message-sized documents. The native model, not the parse, is where AemiMarkdown's styled time goes (12 MB/s against 223 MB/s for the parse).

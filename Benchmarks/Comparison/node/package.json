@@ -1,2 +1,2 @@
 { "name": "compare-node", "private": true, "type": "module",
-  "dependencies": { "markdown-it": "14", "marked": "16", "commonmark": "0.31" } }
+  "dependencies": { "markdown-it": "15", "marked": "18", "commonmark": "0.31" } }
