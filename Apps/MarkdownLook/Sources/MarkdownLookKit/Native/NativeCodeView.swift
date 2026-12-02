@@ -8,6 +8,7 @@ struct NativeCodeView: View {
     let size: CGFloat
     let settings: ViewerSettings
     @Environment(\.pageFonts) private var fonts
+    @Environment(\.drawnForPicture) private var forPicture
     @State private var hovering = false
     @State private var copied = false
 
@@ -17,28 +18,36 @@ struct NativeCodeView: View {
     /// The block as the page draws it: padding of 1.1 em by 1.3 em in a rounded tint, lines of 1.55 of the block's own size (the code is 0.9 em inside it, the line's strut keeps the lines at the block's
     /// pitch), the language small in the top right corner over the padding, and, on hover, the copy button in its place.
     var body: some View {
-        let lineHeight = size * 1.55
-        ScrollView(.horizontal) {
-            BalancedLayout(lineHeight: lineHeight) {
-                Text(code.shown)
-                    .font(fonts.font(.code, size: size * 0.9))
-                    .lineHeight(.exact(points: lineHeight))
-                    .foregroundColor(code.isHTML ? NativeTheme.secondary : NativeTheme.text)
-                    .fixedSize(horizontal: true, vertical: true)
+        Group {
+            if forPicture {
+                // No scroll view, which a picture leaves out: the lines cut at the block's edge.
+                lines.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).clipped()
+            } else {
+                ScrollView(.horizontal) { lines }.scrollBounceBehavior(.basedOnSize)
             }
-            .offset(
-                y: NativeMetrics.shift(
-                    own: fonts.nsFont(.code, size: size * 0.9),
-                    block: fonts.nsFont(.code, size: size),
-                    lineHeight: lineHeight
-                )
-            )
-            .padding(EdgeInsets(top: size * 1.1, leading: size * 1.3, bottom: size * 1.1, trailing: size * 1.3))
         }
-        .scrollBounceBehavior(.basedOnSize)
         .background(NativeTheme.tint, in: .rect(cornerRadius: size * 0.6))
         .overlay(alignment: .topTrailing) { corner }
         .onHover { hovering = $0 }
+    }
+
+    private var lines: some View {
+        let lineHeight = size * 1.55
+        return BalancedLayout(lineHeight: lineHeight) {
+            Text(code.shown)
+                .font(fonts.font(.code, size: size * 0.9))
+                .lineHeight(.exact(points: lineHeight))
+                .foregroundColor(code.isHTML ? NativeTheme.secondary : NativeTheme.text)
+                .fixedSize(horizontal: true, vertical: true)
+        }
+        .offset(
+            y: NativeMetrics.shift(
+                own: fonts.nsFont(.code, size: size * 0.9),
+                block: fonts.nsFont(.code, size: size),
+                lineHeight: lineHeight
+            )
+        )
+        .padding(EdgeInsets(top: size * 1.1, leading: size * 1.3, bottom: size * 1.1, trailing: size * 1.3))
     }
 
     private var corner: some View {

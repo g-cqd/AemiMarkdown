@@ -12,6 +12,7 @@ struct NativeTableView: View {
     /// The table starts at the text's leading edge and scrolls across the whole window: the row is as wide as the window.
     var bleeds = false
     @Environment(\.pageFonts) private var fonts
+    @Environment(\.drawnForPicture) private var forPicture
     @State private var natural: CGFloat = 0
     @State private var available: CGFloat = 0
 
@@ -35,7 +36,14 @@ struct NativeTableView: View {
 
     var body: some View {
         let shape = shape
-        if bleeds {
+        if forPicture {
+            // No scroll view, which a picture leaves out: the grid in the room it is offered, cut at the edge.
+            grid(shape, room: nil, fillsOffer: true)
+                .overlay { outline }
+                .padding(.horizontal, bleeds ? margin : 0)
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                .clipped()
+        } else if bleeds {
             ScrollView(.horizontal, showsIndicators: false) {
                 grid(shape, room: room)
                     .overlay { outline }
@@ -76,7 +84,7 @@ struct NativeTableView: View {
         }
     }
 
-    private func grid(_ shape: NativeTableShape, room: CGFloat?) -> some View {
+    private func grid(_ shape: NativeTableShape, room: CGFloat?, fillsOffer: Bool = false) -> some View {
         let own = size * 0.96
         let side = own * 1.4
         let zero = ("0" as NSString).size(withAttributes: [.font: fonts.nsFont(.code, size: own)]).width
@@ -90,7 +98,8 @@ struct NativeTableView: View {
             columns: shape.columns,
             keeps: keeps,
             floors: floors,
-            available: room
+            available: room,
+            fillsOffer: fillsOffer
         ) {
             ForEach(table.header.indices, id: \.self) { cell(table.header[$0], column: $0, header: true, last: false) }
             ForEach(table.rows.indices, id: \.self) { index in

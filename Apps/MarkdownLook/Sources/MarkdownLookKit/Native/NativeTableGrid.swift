@@ -120,6 +120,8 @@ struct NativeTableGrid: Layout {
     let floors: [CGFloat]
     /// The room the table may take, or nil for as much as its text.
     let available: CGFloat?
+    /// With no room given, the width the table is offered is its room: a picture's page measures nothing before it is drawn.
+    var fillsOffer = false
 
     struct Cache {
         var ideal: [CGFloat] = []
@@ -138,7 +140,7 @@ struct NativeTableGrid: Layout {
     func updateCache(_ cache: inout Cache, subviews: Subviews) { cache = makeCache(subviews: subviews) }
 
     /// The width of each column.
-    func widths(_ cache: Cache) -> [CGFloat] {
+    func widths(_ cache: Cache, offered: CGFloat? = nil) -> [CGFloat] {
         var most = [CGFloat](repeating: 0, count: columns)
         var least = [CGFloat](repeating: 0, count: columns)
         for (index, ideal) in cache.ideal.enumerated() {
@@ -148,7 +150,7 @@ struct NativeTableGrid: Layout {
             least[column] = Swift.max(least[column], narrowest)
             most[column] = Swift.max(most[column], ideal, narrowest)
         }
-        guard let available else { return most }
+        guard let available = available ?? (fillsOffer ? offered : nil) else { return most }
         let sumMost = most.reduce(0, +)
         if sumMost <= available { return most }
         if least.reduce(0, +) >= available { return least }
@@ -181,13 +183,13 @@ struct NativeTableGrid: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
         guard columns > 0, subviews.count >= columns else { return .zero }
-        let widths = widths(cache)
+        let widths = widths(cache, offered: proposal.width)
         return CGSize(width: widths.reduce(0, +), height: heights(widths, subviews).reduce(0, +))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
         guard columns > 0, subviews.count >= columns else { return }
-        let widths = widths(cache)
+        let widths = widths(cache, offered: proposal.width)
         var y = bounds.minY
         for (row, height) in heights(widths, subviews).enumerated() {
             var x = bounds.minX
