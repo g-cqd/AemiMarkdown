@@ -14,25 +14,25 @@ let kernelSettings: [SwiftSetting] = strictSettings + [.strictMemorySafety()]
 
 let aemiDependency: Package.Dependency = .package(
     url: "https://github.com/g-cqd/Aemi.git",
-    revision: "bd30a75a6b9e49254d4f4349daf21aa6bf1fd202"
+    revision: "c9d567f6784b644631f69ca8625b137dadc64e9d"
 )
 let htmlDependency: Package.Dependency = .package(
     url: "https://github.com/g-cqd/AemiHTML.git",
-    revision: "3e3b33a8b15bce87e437d3ff5a454e34569df97e"
+    revision: "b97ca5d34a3a1a6c1c8b602cd608dd84589e08ff"
 )
 let hmmmlDependency: Package.Dependency = .package(
     url: "https://github.com/g-cqd/AemiHMMML.git",
-    revision: "541094f9991bed0e3633e2493df5e1115b553fa1"
+    revision: "724c0fd414e23d949ede480908acf5b3f1594d15"
 )
 let regexDependency: Package.Dependency = .package(
     url: "https://github.com/g-cqd/AemiRegex.git",
-    revision: "37bdab814a171b31d37cb9db2461ef6f3161889a"
+    revision: "9d5a37c68e4e4baa113018945407d23397b4c67c"
 )
 
 #if os(macOS)
     let lookDependencies: [Package.Dependency] = [
-        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "802354620baa8b884688636accab9bbcef15d1f0"),
-        .package(url: "https://github.com/g-cqd/AemiMermaid.git", revision: "c578029e555924fbf34d19153674b257ad8cae60"),
+        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "9eb6718cca61363d93ecbaf577b1b349dfd68c59"),
+        .package(url: "https://github.com/g-cqd/AemiMermaid.git", revision: "ae001091c54311daefdf2cc5eed4e49b887a2e18"),
         .package(url: "https://github.com/g-cqd/AemiTextUI.git", revision: "aebc2c6341367ee06f6fdc4a91fe81d41a12deee")
     ]
     let lookProducts: [Product] = [.library(name: "MarkdownLookKit", targets: ["MarkdownLookKit"])]
