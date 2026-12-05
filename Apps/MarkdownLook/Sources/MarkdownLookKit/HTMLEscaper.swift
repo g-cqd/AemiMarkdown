@@ -1,3 +1,4 @@
+internal import AemiKernel
 internal import AemiKernels
 
 /// `HTMLText.escaped` on bytes, in one pass: the text of the source goes to the output buffer without becoming a `String` or being read a scalar at a time. A run of plain ASCII is copied whole; the five reserved characters are
