@@ -1,3 +1,4 @@
+internal import AemiKernel
 internal import AemiMarkdown
 
 /// Walks a document's events once and writes HTML: the open blocks on an explicit stack, an element's start tag held open while the leaves that give it attributes arrive (a list's

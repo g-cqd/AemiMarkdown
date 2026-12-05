@@ -1,3 +1,4 @@
+internal import AemiKernel
 internal import AemiLexers
 
 /// Syntax colour for fenced code (ADR 0004): the scanners of AemiLexers (hand-written, one pass over the bytes, 20 languages) give tokens as byte ranges, and each becomes a `span` whose
