@@ -1,3 +1,4 @@
+internal import AemiKernel
 internal import AemiMarkdown
 internal import Foundation
 

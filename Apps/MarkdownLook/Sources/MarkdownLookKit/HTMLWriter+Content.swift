@@ -1,3 +1,4 @@
+internal import AemiKernel
 internal import AemiMarkdown
 
 @available(macOS 26.0, *)
