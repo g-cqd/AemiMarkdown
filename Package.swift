@@ -14,25 +14,25 @@ let kernelSettings: [SwiftSetting] = strictSettings + [.strictMemorySafety()]
 
 let aemiDependency: Package.Dependency = .package(
     url: "https://github.com/g-cqd/Aemi.git",
-    from: "0.1.0"
+    from: "0.1.5"
 )
 let htmlDependency: Package.Dependency = .package(
     url: "https://github.com/g-cqd/AemiHTML.git",
-    from: "0.1.0"
+    from: "0.1.1"
 )
 let hmmmlDependency: Package.Dependency = .package(
     url: "https://github.com/g-cqd/AemiHMMML.git",
-    from: "0.1.0"
+    from: "0.1.2"
 )
 let regexDependency: Package.Dependency = .package(
     url: "https://github.com/g-cqd/AemiRegex.git",
-    from: "0.1.0"
+    from: "0.1.1"
 )
 
 #if os(macOS)
     let lookDependencies: [Package.Dependency] = [
-        .package(url: "https://github.com/g-cqd/AemiJSON.git", from: "0.1.4"),
-        .package(url: "https://github.com/g-cqd/AemiMermaid.git", from: "0.1.0"),
+        .package(url: "https://github.com/g-cqd/AemiJSON.git", from: "0.2.5"),
+        .package(url: "https://github.com/g-cqd/AemiMermaid.git", from: "0.1.1"),
         .package(url: "https://github.com/g-cqd/AemiTextUI.git", from: "0.1.0")
     ]
     let lookProducts: [Product] = [.library(name: "MarkdownLookKit", targets: ["MarkdownLookKit"])]
