@@ -93,7 +93,7 @@ The output is byte for byte the same on all 1,996 files of the golden dump after
 
 | Output in an `OutputBuffer` (no uniqueness check per append); the escaper's runs found with the NEON byte-set kernel | | 15.4 | 22.3 |
 
-Two things tried that did not pay. **The line scan.** The profile showed the SIMD scan for line endings (`adf_index_of_set`, one call per line) at 12 to 13% of the parse's *time*, so the kernel that finds every line ending of a stretch in one pass (`AemiKernels.positions`) looked like the fix; the instruction count did not move and the throughput did not either (149 to 152 MB/s with it, 130 to 153 without, at a load of 16). The time is memory, not instructions: that scan is the first touch of the input's bytes, and any scan would pay it. Reverted. An instruction count cannot see a stall, and a wall-clock figure at that load cannot see a few percent: it took the two together to say that this was a stall and not work.
+Two things tried that did not pay. **The line scan.** The profile showed the SIMD scan for line endings (`aemi_index_of_set`, one call per line) at 12 to 13% of the parse's *time*, so the kernel that finds every line ending of a stretch in one pass (`AemiKernels.positions`) looked like the fix; the instruction count did not move and the throughput did not either (149 to 152 MB/s with it, 130 to 153 without, at a load of 16). The time is memory, not instructions: that scan is the first touch of the input's bytes, and any scan would pay it. Reverted. An instruction count cannot see a stall, and a wall-clock figure at that load cannot see a few percent: it took the two together to say that this was a stall and not work.
 
 
 ## RemodexTextKit, and the rivals at their latest releases (2026-12-03)
