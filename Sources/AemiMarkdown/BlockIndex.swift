@@ -1,4 +1,5 @@
 internal import AemiKernel
+internal import Contracts
 
 /// The index of top-level blocks (ADR-0003): for each block that closes under the document, three slots on a tape of its own,
 /// committed with the block tape so that a snapshot shares the closed part.
@@ -15,16 +16,51 @@ internal import AemiKernel
 enum BlockIndex {
     static let slotsPerBlock = 3
 
+    @Proof(.realizes, .smt2("packRaw"))
+    @Spec(
+        requires: ["start <= 4294967295", "end <= 4294967295"],
+        ensures: ["(result & 4294967295) == start", "(result >> 32) == end"]
+    )
     @inline(__always)
-    static func pack(start: Int, end: Int) -> UInt64 {
-        UInt64(truncatingIfNeeded: start) | UInt64(truncatingIfNeeded: end) << 32
+    static func packRaw(start: UInt64, end: UInt64) -> UInt64 {
+        (start & 0xFFFF_FFFF) | (end << 32)
     }
 
     @inline(__always)
-    static func start(_ slot: UInt64) -> Int { Int(slot & 0xFFFF_FFFF) }
+    static func pack(start: Int, end: Int) -> UInt64 {
+        packRaw(start: UInt64(truncatingIfNeeded: start), end: UInt64(truncatingIfNeeded: end))
+    }
+
+    @Proof(.realizes, .smt2("startRaw"))
+    @Spec(ensures: ["result <= 4294967295"])
+    @inline(__always)
+    static func startRaw(_ slot: UInt64) -> UInt64 {
+        slot & 0xFFFF_FFFF
+    }
+
+    @Proof(.realizes, .smt2("endRaw"))
+    @Spec(ensures: ["result <= 4294967295"])
+    @inline(__always)
+    static func endRaw(_ slot: UInt64) -> UInt64 {
+        slot >> 32
+    }
 
     @inline(__always)
-    static func end(_ slot: UInt64) -> Int { Int(slot >> 32) }
+    static func start(_ slot: UInt64) -> Int { Int(startRaw(slot)) }
+
+    @inline(__always)
+    static func end(_ slot: UInt64) -> Int { Int(endRaw(slot)) }
+
+    @Proof(.realizes, .smt2("clampedSourceOffset"))
+    @Spec(
+        requires: ["sourceCount >= 0"],
+        ensures: ["result >= 0", "result <= sourceCount"]
+    )
+    static func clampedSourceOffset(_ offset: Int, sourceCount: Int) -> Int {
+        if offset < 0 { return 0 }
+        if offset > sourceCount { return sourceCount }
+        return offset
+    }
 }
 
 extension MarkdownParser {

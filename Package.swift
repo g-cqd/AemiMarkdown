@@ -28,6 +28,10 @@ let regexDependency: Package.Dependency = .package(
     url: "https://github.com/g-cqd/AemiRegex.git",
     from: "0.1.0"
 )
+let contractsDependency: Package.Dependency = .package(
+    url: "https://github.com/g-cqd/Contracts.git",
+    from: "0.1.0"
+)
 
 #if os(macOS)
     let lookDependencies: [Package.Dependency] = [
@@ -78,12 +82,14 @@ let package = Package(
     products: [
         .library(name: "AemiMarkdown", targets: ["AemiMarkdown"])
     ] + lookProducts,
-    dependencies: [aemiDependency, htmlDependency, hmmmlDependency, regexDependency] + lookDependencies
+    dependencies: [aemiDependency, htmlDependency, hmmmlDependency, regexDependency, contractsDependency]
+        + lookDependencies
         + documentationDependencies,
     targets: [
         .target(
             name: "AemiMarkdown",
             dependencies: [
+                .product(name: "Contracts", package: "Contracts"),
                 .product(name: "AemiHTMLEntities", package: "AemiHTML"),
                 .product(name: "AemiFrontMatter", package: "AemiHMMML"),
                 .product(name: "AemiKernel", package: "Aemi"),

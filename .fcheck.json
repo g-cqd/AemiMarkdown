@@ -1,0 +1,15 @@
+{
+  "proofs": {
+    "smt2": {
+      "paths": ["Proofs/smt"],
+      "solver": "aemiformal",
+      "verify": true
+    },
+    "require": [
+      "smt2:clampedSourceOffset",
+      "smt2:endRaw",
+      "smt2:packRaw",
+      "smt2:startRaw"
+    ]
+  }
+}

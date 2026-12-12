@@ -1,0 +1,64 @@
+{
+  "allowedAxioms" : [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+  ],
+  "citations" : [
+    {
+      "codeFingerprint" : "3520f7a567f250d8bdbe244af37a6ef81b08c21b339015309d58821b0a57532c",
+      "declaration" : "BlockIndex.packRaw(start:end:)",
+      "line" : 19,
+      "path" : "Sources/AemiMarkdown/BlockIndex.swift",
+      "reference" : "smt2:packRaw",
+      "role" : "realizes",
+      "statementFingerprint" : "ac3c6003f89410dbc41aacb3e14c969f67bed874451ec6ee807cf2820341e510"
+    },
+    {
+      "codeFingerprint" : "875d5e384df3165e544156827550752f983ad937b3861175eb4de3d7711e6433",
+      "declaration" : "BlockIndex.startRaw(_:)",
+      "line" : 34,
+      "path" : "Sources/AemiMarkdown/BlockIndex.swift",
+      "reference" : "smt2:startRaw",
+      "role" : "realizes",
+      "statementFingerprint" : "65cc519751b7cf74e41ce12cb303cb212a4aa01f241ad7ddc48c8ebb9c4bed88"
+    },
+    {
+      "codeFingerprint" : "4834ec1ad36705d68619a80dca25133a090c3aa0b62008efd1405268a119efe1",
+      "declaration" : "BlockIndex.endRaw(_:)",
+      "line" : 41,
+      "path" : "Sources/AemiMarkdown/BlockIndex.swift",
+      "reference" : "smt2:endRaw",
+      "role" : "realizes",
+      "statementFingerprint" : "13a63367b16aa8fc6708616f76499c174fc86967a42bf8f487c3698f9e82d9df"
+    },
+    {
+      "codeFingerprint" : "074d045c633904de50450344f0bc2e2094f263af5f4b2b28fc6c9d36b532ed26",
+      "declaration" : "BlockIndex.clampedSourceOffset(_:sourceCount:)",
+      "line" : 54,
+      "path" : "Sources/AemiMarkdown/BlockIndex.swift",
+      "reference" : "smt2:clampedSourceOffset",
+      "role" : "realizes",
+      "statementFingerprint" : "7f9c40d9e39b807fa65936a2a3597e8c8878654495dfeacdf0613770b9a089b9"
+    }
+  ],
+  "findings" : [],
+  "provers" : [
+    {
+      "mode" : "solver",
+      "prover" : "smt2",
+      "solverChecksPassed" : 4,
+      "statementsChecked" : 10,
+      "toolchain" : "aemiformal"
+    }
+  ],
+  "schemaVersion" : 1,
+  "status" : "verified",
+  "tcbAssumptions" : [
+    "Swift compiler (swiftc) and target platform semantics",
+    "SwiftSyntax source parser and AST token fingerprinting",
+    "smt2 SMT solver (aemiformal)"
+  ],
+  "tool" : "fcheck",
+  "version" : "0.11.0"
+}

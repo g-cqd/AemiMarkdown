@@ -1,0 +1,5 @@
+name = "AemiMarkdownSpec"
+defaultTargets = ["AemiMarkdownSpec"]
+
+[[lean_lib]]
+name = "AemiMarkdownSpec"
