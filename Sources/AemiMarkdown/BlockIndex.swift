@@ -50,17 +50,17 @@ enum BlockIndex {
 
     @Proof(.realizes, .smt2("packRaw"))
     @Spec(
-        requires: ["start <= 0xFFFF_FFFF", "end <= 0xFFFF_FFFF"],
-        ensures: ["(result & 0xFFFF_FFFF) == start", "(result >> 32) == end"]
+        requires: ["startOffset <= 0xFFFF_FFFF", "endOffset <= 0xFFFF_FFFF"],
+        ensures: ["(result & 0xFFFF_FFFF) == startOffset", "(result >> 32) == endOffset"]
     )
     @inline(__always)
-    static func packRaw(start: UInt64, end: UInt64) -> UInt64 {
-        start | (end << 32)
+    static func packRaw(startOffset: UInt64, endOffset: UInt64) -> UInt64 {
+        startOffset | (endOffset << 32)
     }
 
     @inline(__always)
     static func pack(start: Int, end: Int) -> UInt64 {
-        packRaw(start: UInt64(truncatingIfNeeded: start), end: UInt64(truncatingIfNeeded: end))
+        packRaw(startOffset: UInt64(truncatingIfNeeded: start), endOffset: UInt64(truncatingIfNeeded: end))
     }
 
     @inline(__always)

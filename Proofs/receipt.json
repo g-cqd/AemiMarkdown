@@ -42,13 +42,13 @@
       "statementFingerprint" : "171d198b810e4e8dcf1fb833d742f4146bfabde5bfe113dcb7d1f5281ecc2983"
     },
     {
-      "codeFingerprint" : "b539600a2600a061b210ef42692842eda8f59f2a02cc5646ae3d774c03bc5be3",
-      "declaration" : "BlockIndex.packRaw(start:end:)",
+      "codeFingerprint" : "6a38886f71784643340fa6c113e785994a6fa4e98b5dff376be60b9796ebe711",
+      "declaration" : "BlockIndex.packRaw(startOffset:endOffset:)",
       "line" : 51,
       "path" : "Sources/AemiMarkdown/BlockIndex.swift",
       "reference" : "smt2:packRaw",
       "role" : "realizes",
-      "statementFingerprint" : "b37faaf252d7aceb5b941468516ba3211ef2dde47f7f50e3638619c41d87dfad"
+      "statementFingerprint" : "d2c3938cb019821381489e1d48b516fb3a6499e25aa61ea0856e4d2832feca74"
     },
     {
       "codeFingerprint" : "074d045c633904de50450344f0bc2e2094f263af5f4b2b28fc6c9d36b532ed26",
