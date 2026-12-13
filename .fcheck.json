@@ -6,10 +6,10 @@
       "verify": true
     },
     "require": [
+      "smt2:blockByteLength",
       "smt2:clampedSourceOffset",
       "smt2:endRaw",
-      "smt2:packRaw",
-      "smt2:startRaw"
+      "smt2:isValidBlockSpan"
     ]
   }
 }

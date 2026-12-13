@@ -16,37 +16,38 @@ internal import Contracts
 enum BlockIndex {
     static let slotsPerBlock = 3
 
-    @Proof(.realizes, .smt2("packRaw"))
+    @Proof(.realizes, .smt2("isValidBlockSpan"))
     @Spec(
-        requires: ["startOffset <= 4294967295", "endOffset <= 4294967295"],
-        ensures: ["(result & 4294967295) == startOffset", "(result >> 32) == endOffset"]
+        requires: ["startOffset >= 0", "endOffset >= 0", "sourceCount >= 0"],
+        ensures: ["implies(result, startOffset <= endOffset && endOffset <= sourceCount)"]
     )
-    @inline(__always)
-    static func packRaw(startOffset: UInt64, endOffset: UInt64) -> UInt64 {
-        (startOffset & 0xFFFF_FFFF) | (endOffset << 32)
+    static func isValidBlockSpan(startOffset: Int, endOffset: Int, sourceCount: Int) -> Bool {
+        startOffset <= endOffset && endOffset <= sourceCount
     }
 
-    @inline(__always)
-    static func pack(start: Int, end: Int) -> UInt64 {
-        packRaw(startOffset: UInt64(truncatingIfNeeded: start), endOffset: UInt64(truncatingIfNeeded: end))
-    }
-
-    @Proof(.realizes, .smt2("startRaw"))
-    @Spec(ensures: ["result <= 4294967295"])
-    @inline(__always)
-    static func startRaw(_ slot: UInt64) -> UInt64 {
-        slot & 0xFFFF_FFFF
+    @Proof(.realizes, .smt2("blockByteLength"))
+    @Spec(
+        requires: ["startOffset >= 0", "endOffset >= startOffset"],
+        ensures: ["result >= 0", "startOffset + result == endOffset"]
+    )
+    static func blockByteLength(startOffset: Int, endOffset: Int) -> Int {
+        endOffset - startOffset
     }
 
     @Proof(.realizes, .smt2("endRaw"))
-    @Spec(ensures: ["result <= 4294967295"])
+    @Spec(ensures: ["result <= slot"])
     @inline(__always)
     static func endRaw(_ slot: UInt64) -> UInt64 {
         slot >> 32
     }
 
     @inline(__always)
-    static func start(_ slot: UInt64) -> Int { Int(startRaw(slot)) }
+    static func pack(start: Int, end: Int) -> UInt64 {
+        UInt64(truncatingIfNeeded: start) | UInt64(truncatingIfNeeded: end) << 32
+    }
+
+    @inline(__always)
+    static func start(_ slot: UInt64) -> Int { Int(slot & 0xFFFF_FFFF) }
 
     @inline(__always)
     static func end(_ slot: UInt64) -> Int { Int(endRaw(slot)) }

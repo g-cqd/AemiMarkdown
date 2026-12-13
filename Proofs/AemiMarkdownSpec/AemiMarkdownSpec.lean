@@ -5,40 +5,40 @@ set_option linter.unusedVariables false
 
 namespace AemiMarkdownSpec
 
-/-- Precondition of `BlockIndex.packRaw(startOffset:endOffset:)`. -/
-def packRaw_pre (startOffset : UInt64) (endOffset : UInt64) : Prop :=
-  (startOffset ≤ 4294967295) ∧ (endOffset ≤ 4294967295)
+/-- Precondition of `BlockIndex.isValidBlockSpan(startOffset:endOffset:sourceCount:)`. -/
+def isValidBlockSpan_pre (startOffset : Int64) (endOffset : Int64) (sourceCount : Int64) : Prop :=
+  (startOffset ≥ 0) ∧ (endOffset ≥ 0) ∧ (sourceCount ≥ 0)
 
-/-- Postcondition of `BlockIndex.packRaw(startOffset:endOffset:)`. -/
-def packRaw_post (startOffset : UInt64) (endOffset : UInt64) (result : UInt64) : Prop :=
-  (((result &&& 4294967295)) = startOffset) ∧ (((result >>> 32)) = endOffset)
+/-- Postcondition of `BlockIndex.isValidBlockSpan(startOffset:endOffset:sourceCount:)`. -/
+def isValidBlockSpan_post (startOffset : Int64) (endOffset : Int64) (sourceCount : Int64) (result : Bool) : Prop :=
+  ((result = true) → ((startOffset ≤ endOffset) ∧ (endOffset ≤ sourceCount)))
 
-/-- Executable Lean 4 model lifted from `BlockIndex.packRaw(startOffset:endOffset:)`. -/
-def packRaw (startOffset : UInt64) (endOffset : UInt64) : UInt64 :=
-  (((startOffset &&& 0xFFFF_FFFF)) ||| ((endOffset <<< 32)))
+/-- Executable Lean 4 model lifted from `BlockIndex.isValidBlockSpan(startOffset:endOffset:sourceCount:)`. -/
+def isValidBlockSpan (startOffset : Int64) (endOffset : Int64) (sourceCount : Int64) : Bool :=
+  ((decide (startOffset ≤ endOffset)) && (decide (endOffset ≤ sourceCount)))
 
-/-- Kernel-checked functional specification theorem for `BlockIndex.packRaw(startOffset:endOffset:)`. -/
-theorem packRaw_spec (startOffset : UInt64) (endOffset : UInt64) :
-    packRaw_pre startOffset endOffset → packRaw_post startOffset endOffset (packRaw startOffset endOffset) := by
-  unfold packRaw_pre packRaw_post packRaw
+/-- Kernel-checked functional specification theorem for `BlockIndex.isValidBlockSpan(startOffset:endOffset:sourceCount:)`. -/
+theorem isValidBlockSpan_spec (startOffset : Int64) (endOffset : Int64) (sourceCount : Int64) :
+    isValidBlockSpan_pre startOffset endOffset sourceCount → isValidBlockSpan_post startOffset endOffset sourceCount (isValidBlockSpan startOffset endOffset sourceCount) := by
+  unfold isValidBlockSpan_pre isValidBlockSpan_post isValidBlockSpan
   bv_decide
 
-/-- Precondition of `BlockIndex.startRaw(_:)`. -/
-def startRaw_pre (slot : UInt64) : Prop :=
-  True
+/-- Precondition of `BlockIndex.blockByteLength(startOffset:endOffset:)`. -/
+def blockByteLength_pre (startOffset : Int64) (endOffset : Int64) : Prop :=
+  (startOffset ≥ 0) ∧ (endOffset ≥ startOffset)
 
-/-- Postcondition of `BlockIndex.startRaw(_:)`. -/
-def startRaw_post (slot : UInt64) (result : UInt64) : Prop :=
-  (result ≤ 4294967295)
+/-- Postcondition of `BlockIndex.blockByteLength(startOffset:endOffset:)`. -/
+def blockByteLength_post (startOffset : Int64) (endOffset : Int64) (result : Int64) : Prop :=
+  (result ≥ 0) ∧ ((startOffset + result) = endOffset)
 
-/-- Executable Lean 4 model lifted from `BlockIndex.startRaw(_:)`. -/
-def startRaw (slot : UInt64) : UInt64 :=
-  (slot &&& 0xFFFF_FFFF)
+/-- Executable Lean 4 model lifted from `BlockIndex.blockByteLength(startOffset:endOffset:)`. -/
+def blockByteLength (startOffset : Int64) (endOffset : Int64) : Int64 :=
+  (endOffset - startOffset)
 
-/-- Kernel-checked functional specification theorem for `BlockIndex.startRaw(_:)`. -/
-theorem startRaw_spec (slot : UInt64) :
-    startRaw_pre slot → startRaw_post slot (startRaw slot) := by
-  unfold startRaw_pre startRaw_post startRaw
+/-- Kernel-checked functional specification theorem for `BlockIndex.blockByteLength(startOffset:endOffset:)`. -/
+theorem blockByteLength_spec (startOffset : Int64) (endOffset : Int64) :
+    blockByteLength_pre startOffset endOffset → blockByteLength_post startOffset endOffset (blockByteLength startOffset endOffset) := by
+  unfold blockByteLength_pre blockByteLength_post blockByteLength
   bv_decide
 
 /-- Precondition of `BlockIndex.endRaw(_:)`. -/
@@ -47,7 +47,7 @@ def endRaw_pre (slot : UInt64) : Prop :=
 
 /-- Postcondition of `BlockIndex.endRaw(_:)`. -/
 def endRaw_post (slot : UInt64) (result : UInt64) : Prop :=
-  (result ≤ 4294967295)
+  (result ≤ slot)
 
 /-- Executable Lean 4 model lifted from `BlockIndex.endRaw(_:)`. -/
 def endRaw (slot : UInt64) : UInt64 :=

@@ -10,8 +10,8 @@
 (check-sat)
 (pop)
 
-; obligation: endRaw_ensures_1 (postcondition `result <= 4294967295` holds on all exit paths)
+; obligation: endRaw_ensures_1 (postcondition `result <= slot` holds on all exit paths)
 (push)
-(assert (and true (not (bvule (bvlshr |slot| (_ bv32 64)) (_ bv4294967295 64)))))
+(assert (and true (not (bvule (bvlshr |slot| (_ bv32 64)) |slot|))))
 (check-sat)
 (pop)

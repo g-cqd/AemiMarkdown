@@ -6,36 +6,36 @@
   ],
   "citations" : [
     {
-      "codeFingerprint" : "69ee24e451357ab3154406107f414aa341ca89414a998172591f1aadbd4263cf",
-      "declaration" : "BlockIndex.packRaw(startOffset:endOffset:)",
+      "codeFingerprint" : "f301930a87ffb778856eb19d87e08764d0c84890c0e96bbfa2544e95208e8d8e",
+      "declaration" : "BlockIndex.isValidBlockSpan(startOffset:endOffset:sourceCount:)",
       "line" : 19,
       "path" : "Sources/AemiMarkdown/BlockIndex.swift",
-      "reference" : "smt2:packRaw",
+      "reference" : "smt2:isValidBlockSpan",
       "role" : "realizes",
-      "statementFingerprint" : "248512308d1556d947f3614f81f529856f930754fdd62298ef70cd9aa09c6f90"
+      "statementFingerprint" : "3febf5ca87cd70fd4149879c673ade50f4854c73c196c1a66b27fd5a58f60add"
     },
     {
-      "codeFingerprint" : "875d5e384df3165e544156827550752f983ad937b3861175eb4de3d7711e6433",
-      "declaration" : "BlockIndex.startRaw(_:)",
-      "line" : 34,
+      "codeFingerprint" : "73505455c897dc8bad716950a1b89d8bfc56e69e6e8cc32a1356c461e9cfcfcc",
+      "declaration" : "BlockIndex.blockByteLength(startOffset:endOffset:)",
+      "line" : 28,
       "path" : "Sources/AemiMarkdown/BlockIndex.swift",
-      "reference" : "smt2:startRaw",
+      "reference" : "smt2:blockByteLength",
       "role" : "realizes",
-      "statementFingerprint" : "65cc519751b7cf74e41ce12cb303cb212a4aa01f241ad7ddc48c8ebb9c4bed88"
+      "statementFingerprint" : "439226fa3876c115d8e9829e64329db73498c860af269b588bbd3b43ce313089"
     },
     {
-      "codeFingerprint" : "4834ec1ad36705d68619a80dca25133a090c3aa0b62008efd1405268a119efe1",
+      "codeFingerprint" : "7fb4bec0f4c357d4d907790377add1e4d4771c26ff956e3bfae02dc5eac3efee",
       "declaration" : "BlockIndex.endRaw(_:)",
-      "line" : 41,
+      "line" : 37,
       "path" : "Sources/AemiMarkdown/BlockIndex.swift",
       "reference" : "smt2:endRaw",
       "role" : "realizes",
-      "statementFingerprint" : "13a63367b16aa8fc6708616f76499c174fc86967a42bf8f487c3698f9e82d9df"
+      "statementFingerprint" : "3c3efb8cb2d4e4a77721bdea3decc6a529876960df91f351f00a43f4fa9842c7"
     },
     {
       "codeFingerprint" : "074d045c633904de50450344f0bc2e2094f263af5f4b2b28fc6c9d36b532ed26",
       "declaration" : "BlockIndex.clampedSourceOffset(_:sourceCount:)",
-      "line" : 54,
+      "line" : 55,
       "path" : "Sources/AemiMarkdown/BlockIndex.swift",
       "reference" : "smt2:clampedSourceOffset",
       "role" : "realizes",
@@ -48,7 +48,7 @@
       "mode" : "solver",
       "prover" : "smt2",
       "solverChecksPassed" : 4,
-      "statementsChecked" : 10,
+      "statementsChecked" : 12,
       "toolchain" : "aemiformal"
     }
   ],
