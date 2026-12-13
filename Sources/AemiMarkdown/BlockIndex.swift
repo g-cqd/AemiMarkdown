@@ -69,10 +69,12 @@ extension MarkdownParser {
     /// has left the tape and has no entry.
     mutating func recordTopLevel(_ block: BlockState.Open) {
         guard block.slot >= 0, block.slot < blocks.count else { return }
-        let start = Swift.min(block.startOffset, source.count)
-        let consumed = Swift.min(Swift.max(state.consumedEnd, start), source.count)
+        let start = BlockIndex.clampedSourceOffset(block.startOffset, sourceCount: source.count)
+        let consumed = BlockIndex.clampedSourceOffset(Swift.max(state.consumedEnd, start), sourceCount: source.count)
         // A block that ends in a fence or an HTML block that nothing closed owns the blank lines after its text: they are lines of it.
         let end = state.verbatimEnd == state.consumedEnd ? consumed : lastTextLineEnd(start: start, consumed: consumed)
+        guard BlockIndex.isValidBlockSpan(startOffset: start, endOffset: end, sourceCount: source.count) else { return }
+        _ = BlockIndex.blockByteLength(startOffset: start, endOffset: end)
         let seed = UInt64(Slot.kind(blocks[block.slot]).rawValue)
         let hash = source.withUnsafeBytes { raw -> UInt64 in
             // SAFETY: `start <= end <= source.count`, so the slice names bytes inside the buffer the closure is lent.
