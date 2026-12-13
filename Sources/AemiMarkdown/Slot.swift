@@ -1,4 +1,5 @@
 internal import AemiKernel
+internal import Contracts
 
 /// How a node sits on a tape, in the tag of its slot (`TapeSlot`: tag 4 bits, aux 28 bits, low 32 bits).
 ///
@@ -23,11 +24,38 @@ enum Slot {
     /// The longest source range one slot can name; a longer one is split across slots.
     static let maxRange = Int(payloadMask)
 
+    /// Packs a 6-bit node kind and 22-bit payload into the 28-bit auxiliary slot word without field overlap.
+    @Proof(.realizes, .smt2("packAux"))
+    @Spec(
+        requires: ["kind <= 63", "payload <= 0x3F_FFFF"],
+        ensures: ["(result >> 22) == kind", "(result & 0x3F_FFFF) == payload", "result <= 0xFFF_FFFF"]
+    )
+    @inline(__always)
+    static func packAux(kind: UInt64, payload: UInt64) -> UInt64 {
+        (kind << 22) | payload
+    }
+
+    /// Extracts the 22-bit payload from an auxiliary slot word.
+    @Proof(.realizes, .smt2("unpackPayload"))
+    @Spec(ensures: ["result <= 0x3F_FFFF", "result <= aux"])
+    @inline(__always)
+    static func unpackPayload(_ aux: UInt64) -> UInt64 {
+        aux & 0x3F_FFFF
+    }
+
+    /// Extracts the node kind bits from an auxiliary slot word.
+    @Proof(.realizes, .smt2("unpackKindRaw"))
+    @Spec(ensures: ["result <= aux"])
+    @inline(__always)
+    static func unpackKindRaw(_ aux: UInt64) -> UInt64 {
+        aux >> 22
+    }
+
     @inline(__always)
     static func make(_ shape: SlotShape, _ kind: NodeKind, payload: Int, low: Int) -> UInt64 {
         precondition(payload >= 0 && UInt64(payload) <= payloadMask, "slot payload out of range")
         precondition(low >= 0 && low <= TapeSlot.maxLow, "slot offset out of range")
-        let aux = UInt64(kind.rawValue) << payloadBits | UInt64(payload)
+        let aux = packAux(kind: UInt64(kind.rawValue), payload: UInt64(payload))
         return TapeSlot.make(tag: shape.rawValue, aux: aux, low: low)
     }
 
@@ -36,11 +64,11 @@ enum Slot {
 
     @inline(__always)
     static func kind(_ slot: UInt64) -> NodeKind {
-        NodeKind(rawValue: UInt8(truncatingIfNeeded: TapeSlot.aux(slot) >> payloadBits)) ?? .text
+        NodeKind(rawValue: UInt8(truncatingIfNeeded: unpackKindRaw(TapeSlot.aux(slot)))) ?? .text
     }
 
     @inline(__always)
-    static func payload(_ slot: UInt64) -> Int { Int(TapeSlot.aux(slot) & payloadMask) }
+    static func payload(_ slot: UInt64) -> Int { Int(unpackPayload(TapeSlot.aux(slot))) }
 
     @inline(__always)
     static func low(_ slot: UInt64) -> Int { TapeSlot.low(slot) }

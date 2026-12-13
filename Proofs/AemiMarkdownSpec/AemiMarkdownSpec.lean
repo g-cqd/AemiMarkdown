@@ -59,6 +59,42 @@ theorem endRaw_spec (slot : UInt64) :
   unfold endRaw_pre endRaw_post endRaw
   bv_decide
 
+/-- Precondition of `BlockIndex.startRaw(_:)`. -/
+def startRaw_pre (slot : UInt64) : Prop :=
+  True
+
+/-- Postcondition of `BlockIndex.startRaw(_:)`. -/
+def startRaw_post (slot : UInt64) (result : UInt64) : Prop :=
+  (result ≤ 0xFFFF_FFFF) ∧ (result ≤ slot)
+
+/-- Executable Lean 4 model lifted from `BlockIndex.startRaw(_:)`. -/
+def startRaw (slot : UInt64) : UInt64 :=
+  (slot &&& 0xFFFF_FFFF)
+
+/-- Kernel-checked functional specification theorem for `BlockIndex.startRaw(_:)`. -/
+theorem startRaw_spec (slot : UInt64) :
+    startRaw_pre slot → startRaw_post slot (startRaw slot) := by
+  unfold startRaw_pre startRaw_post startRaw
+  bv_decide
+
+/-- Precondition of `BlockIndex.packRaw(start:end:)`. -/
+def packRaw_pre (start : UInt64) (end : UInt64) : Prop :=
+  (start ≤ 0xFFFF_FFFF) ∧ (end ≤ 0xFFFF_FFFF)
+
+/-- Postcondition of `BlockIndex.packRaw(start:end:)`. -/
+def packRaw_post (start : UInt64) (end : UInt64) (result : UInt64) : Prop :=
+  (((result &&& 0xFFFF_FFFF)) = start) ∧ (((result >>> 32)) = end)
+
+/-- Executable Lean 4 model lifted from `BlockIndex.packRaw(start:end:)`. -/
+def packRaw (start : UInt64) (end : UInt64) : UInt64 :=
+  (start ||| ((end <<< 32)))
+
+/-- Kernel-checked functional specification theorem for `BlockIndex.packRaw(start:end:)`. -/
+theorem packRaw_spec (start : UInt64) (end : UInt64) :
+    packRaw_pre start end → packRaw_post start end (packRaw start end) := by
+  unfold packRaw_pre packRaw_post packRaw
+  bv_decide
+
 /-- Precondition of `BlockIndex.clampedSourceOffset(_:sourceCount:)`. -/
 def clampedSourceOffset_pre (offset : Int64) (sourceCount : Int64) : Prop :=
   (sourceCount ≥ 0)
@@ -75,6 +111,114 @@ def clampedSourceOffset (offset : Int64) (sourceCount : Int64) : Int64 :=
 theorem clampedSourceOffset_spec (offset : Int64) (sourceCount : Int64) :
     clampedSourceOffset_pre offset sourceCount → clampedSourceOffset_post offset sourceCount (clampedSourceOffset offset sourceCount) := by
   unfold clampedSourceOffset_pre clampedSourceOffset_post clampedSourceOffset
+  bv_decide
+
+/-- Precondition of `MarkdownLimits.clampLimit(_:_:_:)`. -/
+def clampLimit_pre (value : Int64) (low : Int64) (high : Int64) : Prop :=
+  (low ≤ high)
+
+/-- Postcondition of `MarkdownLimits.clampLimit(_:_:_:)`. -/
+def clampLimit_post (value : Int64) (low : Int64) (high : Int64) (result : Int64) : Prop :=
+  (result ≥ low) ∧ (result ≤ high)
+
+/-- Executable Lean 4 model lifted from `MarkdownLimits.clampLimit(_:_:_:)`. -/
+def clampLimit (value : Int64) (low : Int64) (high : Int64) : Int64 :=
+  if (value < low) then low else if (value > high) then high else value
+
+/-- Kernel-checked functional specification theorem for `MarkdownLimits.clampLimit(_:_:_:)`. -/
+theorem clampLimit_spec (value : Int64) (low : Int64) (high : Int64) :
+    clampLimit_pre value low high → clampLimit_post value low high (clampLimit value low high) := by
+  unfold clampLimit_pre clampLimit_post clampLimit
+  bv_decide
+
+/-- Precondition of `MarkdownParser.columnsToNextTabStop(column:)`. -/
+def columnsToNextTabStop_pre (column : Int64) : Prop :=
+  (column ≥ 0) ∧ (column ≤ 1_000_000_000)
+
+/-- Postcondition of `MarkdownParser.columnsToNextTabStop(column:)`. -/
+def columnsToNextTabStop_post (column : Int64) (result : Int64) : Prop :=
+  (result ≥ 1) ∧ (result ≤ 4) ∧ ((((column + result)) % 4) = 0)
+
+/-- Executable Lean 4 model lifted from `MarkdownParser.columnsToNextTabStop(column:)`. -/
+def columnsToNextTabStop (column : Int64) : Int64 :=
+  (4 - ((column % 4)))
+
+/-- Kernel-checked functional specification theorem for `MarkdownParser.columnsToNextTabStop(column:)`. -/
+theorem columnsToNextTabStop_spec (column : Int64) :
+    columnsToNextTabStop_pre column → columnsToNextTabStop_post column (columnsToNextTabStop column) := by
+  unfold columnsToNextTabStop_pre columnsToNextTabStop_post columnsToNextTabStop
+  bv_decide
+
+/-- Precondition of `MarkdownParser.tabConsumeStep(remaining:toTab:)`. -/
+def tabConsumeStep_pre (remaining : Int64) (toTab : Int64) : Prop :=
+  (remaining ≥ 1) ∧ (toTab ≥ 1) ∧ (toTab ≤ 4)
+
+/-- Postcondition of `MarkdownParser.tabConsumeStep(remaining:toTab:)`. -/
+def tabConsumeStep_post (remaining : Int64) (toTab : Int64) (result : Int64) : Prop :=
+  (result ≥ 1) ∧ (result ≤ remaining) ∧ (result ≤ toTab)
+
+/-- Executable Lean 4 model lifted from `MarkdownParser.tabConsumeStep(remaining:toTab:)`. -/
+def tabConsumeStep (remaining : Int64) (toTab : Int64) : Int64 :=
+  (if (remaining < toTab) then remaining else toTab)
+
+/-- Kernel-checked functional specification theorem for `MarkdownParser.tabConsumeStep(remaining:toTab:)`. -/
+theorem tabConsumeStep_spec (remaining : Int64) (toTab : Int64) :
+    tabConsumeStep_pre remaining toTab → tabConsumeStep_post remaining toTab (tabConsumeStep remaining toTab) := by
+  unfold tabConsumeStep_pre tabConsumeStep_post tabConsumeStep
+  bv_decide
+
+/-- Precondition of `Slot.packAux(kind:payload:)`. -/
+def packAux_pre (kind : UInt64) (payload : UInt64) : Prop :=
+  (kind ≤ 63) ∧ (payload ≤ 0x3F_FFFF)
+
+/-- Postcondition of `Slot.packAux(kind:payload:)`. -/
+def packAux_post (kind : UInt64) (payload : UInt64) (result : UInt64) : Prop :=
+  (((result >>> 22)) = kind) ∧ (((result &&& 0x3F_FFFF)) = payload) ∧ (result ≤ 0xFFF_FFFF)
+
+/-- Executable Lean 4 model lifted from `Slot.packAux(kind:payload:)`. -/
+def packAux (kind : UInt64) (payload : UInt64) : UInt64 :=
+  (((kind <<< 22)) ||| payload)
+
+/-- Kernel-checked functional specification theorem for `Slot.packAux(kind:payload:)`. -/
+theorem packAux_spec (kind : UInt64) (payload : UInt64) :
+    packAux_pre kind payload → packAux_post kind payload (packAux kind payload) := by
+  unfold packAux_pre packAux_post packAux
+  bv_decide
+
+/-- Precondition of `Slot.unpackPayload(_:)`. -/
+def unpackPayload_pre (aux : UInt64) : Prop :=
+  True
+
+/-- Postcondition of `Slot.unpackPayload(_:)`. -/
+def unpackPayload_post (aux : UInt64) (result : UInt64) : Prop :=
+  (result ≤ 0x3F_FFFF) ∧ (result ≤ aux)
+
+/-- Executable Lean 4 model lifted from `Slot.unpackPayload(_:)`. -/
+def unpackPayload (aux : UInt64) : UInt64 :=
+  (aux &&& 0x3F_FFFF)
+
+/-- Kernel-checked functional specification theorem for `Slot.unpackPayload(_:)`. -/
+theorem unpackPayload_spec (aux : UInt64) :
+    unpackPayload_pre aux → unpackPayload_post aux (unpackPayload aux) := by
+  unfold unpackPayload_pre unpackPayload_post unpackPayload
+  bv_decide
+
+/-- Precondition of `Slot.unpackKindRaw(_:)`. -/
+def unpackKindRaw_pre (aux : UInt64) : Prop :=
+  True
+
+/-- Postcondition of `Slot.unpackKindRaw(_:)`. -/
+def unpackKindRaw_post (aux : UInt64) (result : UInt64) : Prop :=
+  (result ≤ aux)
+
+/-- Executable Lean 4 model lifted from `Slot.unpackKindRaw(_:)`. -/
+def unpackKindRaw (aux : UInt64) : UInt64 :=
+  (aux >>> 22)
+
+/-- Kernel-checked functional specification theorem for `Slot.unpackKindRaw(_:)`. -/
+theorem unpackKindRaw_spec (aux : UInt64) :
+    unpackKindRaw_pre aux → unpackKindRaw_post aux (unpackKindRaw aux) := by
+  unfold unpackKindRaw_pre unpackKindRaw_post unpackKindRaw
   bv_decide
 
 end AemiMarkdownSpec

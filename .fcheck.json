@@ -7,9 +7,17 @@
     },
     "require": [
       "smt2:blockByteLength",
+      "smt2:clampLimit",
       "smt2:clampedSourceOffset",
+      "smt2:columnsToNextTabStop",
       "smt2:endRaw",
-      "smt2:isValidBlockSpan"
+      "smt2:isValidBlockSpan",
+      "smt2:packAux",
+      "smt2:packRaw",
+      "smt2:startRaw",
+      "smt2:tabConsumeStep",
+      "smt2:unpackKindRaw",
+      "smt2:unpackPayload"
     ]
   }
 }

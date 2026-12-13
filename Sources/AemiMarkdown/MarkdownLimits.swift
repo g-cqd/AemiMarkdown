@@ -1,3 +1,5 @@
+internal import Contracts
+
 /// The bounds that keep attacker-controlled input from using all of the CPU or memory (ADR-0001, decision 5).
 ///
 /// A construct that would pass a bound is kept as plain text, and ``MarkdownDiagnostics`` says which bound it was. Nothing is
@@ -50,7 +52,18 @@ public struct MarkdownLimits: Sendable, Equatable {
         // @dl:enable near-clone
     }
 
-    private static func clamp(_ value: Int, _ low: Int, _ high: Int) -> Int { Swift.min(Swift.max(value, low), high) }
+    @Proof(.realizes, .smt2("clampLimit"))
+    @Spec(
+        requires: ["low <= high"],
+        ensures: ["result >= low", "result <= high"]
+    )
+    private static func clampLimit(_ value: Int, _ low: Int, _ high: Int) -> Int {
+        if value < low { return low }
+        if value > high { return high }
+        return value
+    }
+
+    private static func clamp(_ value: Int, _ low: Int, _ high: Int) -> Int { clampLimit(value, low, high) }
 
     public static let `default` = MarkdownLimits()
 }

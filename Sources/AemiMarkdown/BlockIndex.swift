@@ -41,13 +41,30 @@ enum BlockIndex {
         slot >> 32
     }
 
+    @Proof(.realizes, .smt2("startRaw"))
+    @Spec(ensures: ["result <= 0xFFFF_FFFF", "result <= slot"])
     @inline(__always)
-    static func pack(start: Int, end: Int) -> UInt64 {
-        UInt64(truncatingIfNeeded: start) | UInt64(truncatingIfNeeded: end) << 32
+    static func startRaw(_ slot: UInt64) -> UInt64 {
+        slot & 0xFFFF_FFFF
+    }
+
+    @Proof(.realizes, .smt2("packRaw"))
+    @Spec(
+        requires: ["start <= 0xFFFF_FFFF", "end <= 0xFFFF_FFFF"],
+        ensures: ["(result & 0xFFFF_FFFF) == start", "(result >> 32) == end"]
+    )
+    @inline(__always)
+    static func packRaw(start: UInt64, end: UInt64) -> UInt64 {
+        start | (end << 32)
     }
 
     @inline(__always)
-    static func start(_ slot: UInt64) -> Int { Int(slot & 0xFFFF_FFFF) }
+    static func pack(start: Int, end: Int) -> UInt64 {
+        packRaw(start: UInt64(truncatingIfNeeded: start), end: UInt64(truncatingIfNeeded: end))
+    }
+
+    @inline(__always)
+    static func start(_ slot: UInt64) -> Int { Int(startRaw(slot)) }
 
     @inline(__always)
     static func end(_ slot: UInt64) -> Int { Int(endRaw(slot)) }

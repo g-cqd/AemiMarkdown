@@ -1,5 +1,29 @@
+internal import Contracts
+
 extension MarkdownParser {
     static let tabStop = 4
+
+    /// Computes columns remaining until the next 4-column CommonMark tab stop (`1 ... 4`).
+    @Proof(.realizes, .smt2("columnsToNextTabStop"))
+    @Spec(
+        requires: ["column >= 0", "column <= 1_000_000_000"],
+        ensures: ["result >= 1", "result <= 4", "(column + result) % 4 == 0"]
+    )
+    @inline(__always)
+    static func columnsToNextTabStop(column: Int) -> Int {
+        4 - (column % 4)
+    }
+
+    /// Computes the number of columns consumed from a tab when advancing by `remaining` columns.
+    @Proof(.realizes, .smt2("tabConsumeStep"))
+    @Spec(
+        requires: ["remaining >= 1", "toTab >= 1", "toTab <= 4"],
+        ensures: ["result >= 1", "result <= remaining", "result <= toTab"]
+    )
+    @inline(__always)
+    static func tabConsumeStep(remaining: Int, toTab: Int) -> Int {
+        remaining < toTab ? remaining : toTab
+    }
 
     /// The byte at `index` in the current line, or 0 past its end.
     @inline(__always)
@@ -14,7 +38,7 @@ extension MarkdownParser {
         state.scannedEnd = end
         var i = state.offset
         var column = state.column
-        var toTab = Self.tabStop - column % Self.tabStop
+        var toTab = Self.columnsToNextTabStop(column: column)
         while i < end {
             let byte = source[i]
             if byte == 0x20 {
@@ -41,10 +65,10 @@ extension MarkdownParser {
         var remaining = count
         while remaining > 0, state.offset < end {
             if source[state.offset] == 0x09 {
-                let toTab = Self.tabStop - state.column % Self.tabStop
+                let toTab = Self.columnsToNextTabStop(column: state.column)
                 if columns {
                     state.partiallyConsumedTab = toTab > remaining
-                    let step = Swift.min(remaining, toTab)
+                    let step = Self.tabConsumeStep(remaining: remaining, toTab: toTab)
                     state.column += step
                     if !state.partiallyConsumedTab { state.offset += 1 }
                     remaining -= step
