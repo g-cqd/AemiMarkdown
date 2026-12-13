@@ -5,21 +5,21 @@ set_option linter.unusedVariables false
 
 namespace AemiMarkdownSpec
 
-/-- Precondition of `BlockIndex.packRaw(start:end:)`. -/
-def packRaw_pre (start : UInt64) (end : UInt64) : Prop :=
-  (start ≤ 4294967295) ∧ (end ≤ 4294967295)
+/-- Precondition of `BlockIndex.packRaw(startOffset:endOffset:)`. -/
+def packRaw_pre (startOffset : UInt64) (endOffset : UInt64) : Prop :=
+  (startOffset ≤ 4294967295) ∧ (endOffset ≤ 4294967295)
 
-/-- Postcondition of `BlockIndex.packRaw(start:end:)`. -/
-def packRaw_post (start : UInt64) (end : UInt64) (result : UInt64) : Prop :=
-  (((result &&& 4294967295)) = start) ∧ (((result >>> 32)) = end)
+/-- Postcondition of `BlockIndex.packRaw(startOffset:endOffset:)`. -/
+def packRaw_post (startOffset : UInt64) (endOffset : UInt64) (result : UInt64) : Prop :=
+  (((result &&& 4294967295)) = startOffset) ∧ (((result >>> 32)) = endOffset)
 
-/-- Executable Lean 4 model lifted from `BlockIndex.packRaw(start:end:)`. -/
-def packRaw (start : UInt64) (end : UInt64) : UInt64 :=
-  (((start &&& 0xFFFF_FFFF)) ||| ((end <<< 32)))
+/-- Executable Lean 4 model lifted from `BlockIndex.packRaw(startOffset:endOffset:)`. -/
+def packRaw (startOffset : UInt64) (endOffset : UInt64) : UInt64 :=
+  (((startOffset &&& 0xFFFF_FFFF)) ||| ((endOffset <<< 32)))
 
-/-- Kernel-checked functional specification theorem for `BlockIndex.packRaw(start:end:)`. -/
-theorem packRaw_spec (start : UInt64) (end : UInt64) :
-    packRaw_pre start end → packRaw_post start end (packRaw start end) := by
+/-- Kernel-checked functional specification theorem for `BlockIndex.packRaw(startOffset:endOffset:)`. -/
+theorem packRaw_spec (startOffset : UInt64) (endOffset : UInt64) :
+    packRaw_pre startOffset endOffset → packRaw_post startOffset endOffset (packRaw startOffset endOffset) := by
   unfold packRaw_pre packRaw_post packRaw
   bv_decide
 

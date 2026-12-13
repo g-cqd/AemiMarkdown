@@ -6,13 +6,13 @@
   ],
   "citations" : [
     {
-      "codeFingerprint" : "3520f7a567f250d8bdbe244af37a6ef81b08c21b339015309d58821b0a57532c",
-      "declaration" : "BlockIndex.packRaw(start:end:)",
+      "codeFingerprint" : "69ee24e451357ab3154406107f414aa341ca89414a998172591f1aadbd4263cf",
+      "declaration" : "BlockIndex.packRaw(startOffset:endOffset:)",
       "line" : 19,
       "path" : "Sources/AemiMarkdown/BlockIndex.swift",
       "reference" : "smt2:packRaw",
       "role" : "realizes",
-      "statementFingerprint" : "ac3c6003f89410dbc41aacb3e14c969f67bed874451ec6ee807cf2820341e510"
+      "statementFingerprint" : "248512308d1556d947f3614f81f529856f930754fdd62298ef70cd9aa09c6f90"
     },
     {
       "codeFingerprint" : "875d5e384df3165e544156827550752f983ad937b3861175eb4de3d7711e6433",
