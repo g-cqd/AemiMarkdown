@@ -14,7 +14,7 @@ let kernelSettings: [SwiftSetting] = strictSettings + [.strictMemorySafety()]
 
 let aemiDependency: Package.Dependency = .package(
     url: "https://github.com/g-cqd/Aemi.git",
-    from: "0.1.8"
+    from: "0.1.9"
 )
 let htmlDependency: Package.Dependency = .package(
     url: "https://github.com/g-cqd/AemiHTML.git",
@@ -30,7 +30,7 @@ let regexDependency: Package.Dependency = .package(
 )
 let contractsDependency: Package.Dependency = .package(
     url: "https://github.com/g-cqd/Contracts.git",
-    from: "0.1.1"
+    from: "0.2.8"
 )
 
 #if os(macOS)
