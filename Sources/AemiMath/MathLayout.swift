@@ -196,7 +196,8 @@ public struct MathLayout: Sendable {
         text: String,
         variant: MathStyleVariant,
         scale: Double,
-        display: Bool
+        display: Bool,
+        isUnarySign: Bool = false
     ) -> LayoutBox {
         let styled = MathSymbols.styledText(text, variant: variant)
         let bigScale = (kind == .bigOperator && display) ? scale * 1.45 : scale
@@ -205,13 +206,18 @@ public struct MathLayout: Sendable {
         let w = estimateWidth(styled, fontSizeEm: bigScale)
         let asc = bigScale * (kind == .bigOperator ? 0.85 : 0.72)
         let desc = bigScale * (kind == .bigOperator ? 0.35 : 0.22)
-        let padL = (kind == .binary || kind == .relation) ? (kind == .relation ? 0.24 : 0.18) * scale : 0
+        let padL: Double =
+            switch kind {
+                case .relation: 0.28 * scale
+                case .binary: isUnarySign ? 0 : 0.20 * scale
+                default: 0
+            }
         let padR: Double =
             switch kind {
-                case .relation: 0.24 * scale
-                case .binary: 0.18 * scale
-                case .punctuation: 0.14 * scale
-                case .operatorName: 0.12 * scale
+                case .relation: 0.28 * scale
+                case .binary: isUnarySign ? 0.04 * scale : 0.20 * scale
+                case .punctuation: 0.16 * scale
+                case .operatorName, .bigOperator: 0.14 * scale
                 default: 0
             }
         let run = MathScene.TextRun(
@@ -232,12 +238,29 @@ public struct MathLayout: Sendable {
         var asc = 0.0
         var desc = 0.0
         var items: [Placed] = []
+        var prevKind: MathAtomKind?
         for child in children {
-            let b = build(child, scale: scale, display: display, variant: variant)
+            let b: LayoutBox
+            if case .atom(let k, let t, let v) = child, k == .binary,
+                prevKind == nil || prevKind == .open || prevKind == .relation || prevKind == .binary
+                    || prevKind == .punctuation || prevKind == .bigOperator
+            {
+                b = buildAtom(
+                    kind: k,
+                    text: t,
+                    variant: v != .normal ? v : variant,
+                    scale: scale,
+                    display: display,
+                    isUnarySign: true
+                )
+            } else {
+                b = build(child, scale: scale, display: display, variant: variant)
+            }
             items.append(.box(x: x, dy: 0, b))
             x += b.width
             asc = max(asc, b.ascent)
             desc = max(desc, b.descent)
+            if case .atom(let k, _, _) = child { prevKind = k } else { prevKind = .ordinary }
         }
         return LayoutBox(width: x, ascent: asc, descent: desc, items: items)
     }

@@ -12,7 +12,7 @@ extension MathLayout {
         let subBox = sub.map { build($0, scale: scriptScale, display: false, variant: ctx.variant) }
         let supBox = sup.map { build($0, scale: scriptScale, display: false, variant: ctx.variant) }
         if limits && ctx.display {
-            let w = max(baseBox.width, subBox?.width ?? 0, supBox?.width ?? 0)
+            let w = max(baseBox.width, subBox?.width ?? 0, supBox?.width ?? 0) + 0.18 * ctx.scale
             var items: [Placed] = [.box(x: (w - baseBox.width) / 2, dy: 0, baseBox)]
             var asc = baseBox.ascent
             var desc = baseBox.descent

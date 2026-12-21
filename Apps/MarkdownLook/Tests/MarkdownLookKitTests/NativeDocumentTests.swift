@@ -168,9 +168,12 @@ struct NativeDocumentTests {
             return
         }
         let inlineText = String(inlineRow.string.characters)
-        #expect(inlineText.contains("\u{03B1}\u{00B2}"))
+        #expect(inlineText.contains("\u{03B1}2"))  // real raised baselineOffset superscript (not Unicode ²)
         #expect(inlineText.contains("\u{2264}"))
         #expect(inlineText.contains("\u{211D}"))
+        // Verify the superscript run actually carries a positive baselineOffset.
+        let hasRaisedSuperscript = inlineRow.string.runs.contains { ($0.baselineOffset ?? 0) > 0 }
+        #expect(hasRaisedSuperscript)
 
         guard case .math(let displayRow) = built[1].content else {
             Issue.record("expected native 2D math row")

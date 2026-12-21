@@ -38,7 +38,18 @@ public enum MathUnicodeRenderer {
             case .text(let s): out.append(s)
             case .space(let kind): emitSpace(kind, into: &out)
             case .row(let children):
-                for child in children { emitInline(child, variant: variant, into: &out) }
+                var prevKind: MathAtomKind?
+                for child in children {
+                    if case .atom(let k, let t, let v) = child, k == .binary,
+                        prevKind == nil || prevKind == .open || prevKind == .relation || prevKind == .binary
+                            || prevKind == .punctuation || prevKind == .bigOperator
+                    {
+                        out.append(MathSymbols.styledText(t, variant: v != .normal ? v : variant))
+                    } else {
+                        emitInline(child, variant: variant, into: &out)
+                    }
+                    if case .atom(let k, _, _) = child { prevKind = k } else { prevKind = .ordinary }
+                }
             case .fraction(let num, let den, let hasRule):
                 emitInlineFraction(num: num, den: den, hasRule: hasRule, variant: variant, into: &out)
             case .root(let index, let radicand):

@@ -97,14 +97,11 @@ struct NativeInline {
                     if mathDisplay, !hasWords, images.isEmpty, mathSpanCount == 1 {
                         soleDisplayMathSource = tex
                     }
-                    let rendered = MathUnicodeRenderer.renderInline(tex) ?? tex
-                    var run = AttributedString(rendered)
-                    run.font = NativeMathFont.font(size: 16, italic: false, bold: false, isText: false)
-                    if let target = link { run.link = target }
+                    let rendered = NativeMathInline.attributed(tex, link: link)
                     if !mathDisplay || hasWords || !images.isEmpty || mathSpanCount > 1 {
                         hasWords = true
                     }
-                    string.append(run)
+                    string.append(rendered)
                 }
             case .link:
                 // An image inside this link leads where the link does (the destination is known by now, whichever came first).

@@ -83,7 +83,11 @@ public enum MathMLRenderer {
                 out += "<mi mathvariant=\"normal\">"
                 appendEscaped(styled, into: &out)
                 out += "</mi>"
-            case .bigOperator, .binary, .relation, .open, .close, .punctuation:
+            case .open, .close:
+                out += "<mo stretchy=\"false\">"
+                appendEscaped(styled, into: &out)
+                out += "</mo>"
+            case .bigOperator, .binary, .relation, .punctuation:
                 out += "<mo>"
                 appendEscaped(styled, into: &out)
                 out += "</mo>"

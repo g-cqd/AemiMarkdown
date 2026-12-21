@@ -13,7 +13,21 @@ extension MathUnicodeRenderer {
     static func layoutBox(_ node: MathNode, variant: MathStyleVariant) -> TextBox {
         switch node {
             case .row(let children):
-                let boxes = children.map { layoutBox($0, variant: variant) }.filter { $0.width > 0 }
+                var boxes: [TextBox] = []
+                var prevKind: MathAtomKind?
+                for child in children {
+                    let b: TextBox
+                    if case .atom(let k, let t, let v) = child, k == .binary,
+                        prevKind == nil || prevKind == .open || prevKind == .relation || prevKind == .binary
+                            || prevKind == .punctuation || prevKind == .bigOperator
+                    {
+                        b = .single(MathSymbols.styledText(t, variant: v != .normal ? v : variant))
+                    } else {
+                        b = layoutBox(child, variant: variant)
+                    }
+                    if b.width > 0 { boxes.append(b) }
+                    if case .atom(let k, _, _) = child { prevKind = k } else { prevKind = .ordinary }
+                }
                 return concatHorizontally(boxes)
             case .fraction(let num, let den, let hasRule):
                 return layoutFraction(num: num, den: den, hasRule: hasRule, variant: variant)
@@ -32,6 +46,10 @@ extension MathUnicodeRenderer {
             default:
                 var s = ""
                 emitInline(node, variant: variant, into: &s)
+                if case .atom(let k, _, _) = node, k == .binary || k == .relation {
+                    if !s.hasPrefix(" ") { s = " " + s }
+                    if !s.hasSuffix(" ") { s.append(" ") }
+                }
                 return .single(s)
         }
     }
@@ -83,7 +101,7 @@ extension MathUnicodeRenderer {
                 sup.map { [renderInline(MathExpression(display: false, root: $0, source: "")).trimmingSpaces()] } ?? []
             let botLines =
                 sub.map { [renderInline(MathExpression(display: false, root: $0, source: "")).trimmingSpaces()] } ?? []
-            let w = max(baseBox.width, topLines.first?.count ?? 0, botLines.first?.count ?? 0)
+            let w = max(baseBox.width, topLines.first?.count ?? 0, botLines.first?.count ?? 0) + 1
             let all =
                 topLines.map { center($0, in: w) }
                 + baseBox.lines.map { center($0, in: w) }
