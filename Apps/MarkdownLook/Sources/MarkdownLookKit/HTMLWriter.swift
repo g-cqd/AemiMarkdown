@@ -1,5 +1,6 @@
 internal import AemiKernel
 internal import AemiMarkdown
+internal import AemiMath
 
 /// Walks a document's events once and writes HTML: the open blocks on an explicit stack, an element's start tag held open while the leaves that give it attributes arrive (a list's
 /// start number, a link's destination and title). No recursion.
@@ -32,6 +33,10 @@ struct HTMLWriter {
     /// The info word as the document wrote it, to find the language by; `language` is the same, escaped, for the class.
     var rawLanguage = ""
     var inCode = false
+    var isMathBlock = false
+    var inInlineMath = false
+    var inlineMathDisplay = false
+    var inlineMathBuffer = ""
     var tableBody = false
     var headerRow = false
     var cellTag = "td"
@@ -218,6 +223,7 @@ struct HTMLWriter {
                 open(.listItem, "li", tight: stack.last?.tight == true)
             case .codeBlock, .htmlBlock:
                 inCode = true
+                isMathBlock = node.kind == .codeBlock && node.payload == 2
                 codeBytes = []
                 codeLineCount = 0
                 language = ""
@@ -252,14 +258,13 @@ struct HTMLWriter {
             case .emphasis: open(.emphasis, "em")
             case .strong: open(.strong, "strong")
             case .strikethrough: open(.strikethrough, "del")
-            case .codeSpan, .math:
+            case .codeSpan:
                 codeDepth += 1
-                open(
-                    node.kind,
-                    "code",
-                    attributes: node.kind == .math ? " class=\"math\"" : "",
-                    headOpen: node.kind == .codeSpan
-                )
+                open(.codeSpan, "code", headOpen: true)
+            case .math:
+                inInlineMath = true
+                inlineMathDisplay = node.payload == 1
+                inlineMathBuffer = ""
             case .link: open(.link, "a", closing: "</a>", headOpen: true)
             case .image: open(.image, "span", attributes: " class=\"image\"", closing: "</span>", headOpen: true)
             case .autolink: autolinkKind = node.payload
@@ -288,9 +293,20 @@ struct HTMLWriter {
                 out += "<div class=\"table-wrap\(tableLayout.isWide ? " wide" : "")\">"
                 tableLayout.apply(to: markup[...], into: &out)
                 out += "</div>\n"
-            case .codeSpan, .math:
+            case .codeSpan:
                 codeDepth -= 1
                 closeFrame()
+            case .math:
+                inInlineMath = false
+                let tex = inlineMathBuffer
+                inlineMathBuffer = ""
+                if let mathml = MathMLRenderer.render(tex, display: inlineMathDisplay) {
+                    out += mathml
+                } else {
+                    out += "<code class=\"math\">"
+                    HTMLEscaper.escape(Array(tex.utf8), into: &out)
+                    out += "</code>"
+                }
             case .listItem, .list, .blockQuote, .tableRow, .tableCell, .heading, .paragraph:
                 if node.kind == .tableCell {
                     tableLayout.endCell(bytes: out.bytes(from: tableStart + tableLayout.cellStart), from: 0)

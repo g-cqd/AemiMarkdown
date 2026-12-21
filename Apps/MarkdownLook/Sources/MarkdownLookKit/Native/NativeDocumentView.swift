@@ -230,6 +230,7 @@ struct NativeRowView: View {
             case .table(let table):
                 NativeTableView(table: table, size: size, settings: settings, bleeds: row.bleeds(settings))
             case .diagram(let diagram): NativeDiagramView(diagram: diagram, size: size)
+            case .math(let math): NativeMathView(math: math, size: size)
             case .image(let image):
                 NativeImageView(image: image, size: size) {
                     textView(NativeText(string: image.fallback, style: .body))

@@ -1,5 +1,6 @@
 internal import AemiLexers
 internal import AemiMarkdown
+internal import AemiMath
 internal import AemiMermaidLayout
 internal import AemiMermaidScene
 internal import AemiMermaidSyntax
@@ -14,8 +15,16 @@ extension NativeBuilder {
         let raw = state.lines.joined(separator: "\n")
         // A block of comments shows nothing.
         if state.isHTML, SafeHTML.isOnlyComments(raw) || handleDetailsHTMLBlock(raw) { return }
+        let langLower = state.language.lowercased()
+        if !state.isHTML, state.isMath || langLower == "math" || langLower == "latex" || langLower == "tex",
+            let scene = MathLayout.layout(raw, display: true, metrics: NativeMathFont.metrics)
+        {
+            pendingSource = state.isMath ? "$$\n\(raw)\n$$" : "```\(state.language)\n\(raw)\n```"
+            emit(.math(NativeMath(source: raw, scene: scene)), kind: .box)
+            return
+        }
         pendingSource = state.isHTML ? raw : "```\(state.language)\n\(raw)\n```"
-        if !state.isHTML, settings.drawsDiagrams, state.language.lowercased() == "mermaid",
+        if !state.isHTML, settings.drawsDiagrams, langLower == "mermaid",
             let diagram = Self.diagram(raw)
         {
             emit(.diagram(diagram), kind: .box)
@@ -77,11 +86,11 @@ extension NativeBuilder {
         return .scene(scene)
     }
 
-    /// A block of kept lines starting: a code block, an HTML block, or the document's head (code in its format, if not a table).
-    func codeState(for kind: NodeKind) -> CodeState {
-        kind == .frontMatter
-            ? CodeState(isHTML: false, language: FrontMatterPanel.language(of: document))
-            : CodeState(isHTML: kind == .htmlBlock)
+    /// A block of kept lines starting: a code block, a display math block (`$$`), an HTML block, or the document's head.
+    func codeState(for node: MarkdownNode) -> CodeState {
+        node.kind == .frontMatter
+            ? CodeState(isHTML: false, isMath: false, language: FrontMatterPanel.language(of: document))
+            : CodeState(isHTML: node.kind == .htmlBlock, isMath: node.kind == .codeBlock && node.payload == 2)
     }
 
     /// A block of kept lines ending.
@@ -135,6 +144,7 @@ extension NativeBuilder {
 extension NativeBuilder {
     struct CodeState {
         var isHTML: Bool
+        var isMath = false
         var language = ""
         var lines: [String] = []
         var pendingSpaces = 0

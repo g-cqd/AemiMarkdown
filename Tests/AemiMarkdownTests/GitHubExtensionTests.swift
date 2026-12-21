@@ -53,9 +53,12 @@ struct GitHubExtensionTests {
     }
 
     @Test func `two dollars make display math, which may run over lines`() {
-        let text = outline("$$\na + b\n$$")
-        #expect(text.contains("math[1]"))
-        #expect(text.contains("text \"a + b\""))
+        let blockText = outline("$$\na + b\n$$")
+        #expect(blockText.contains("codeBlock[2]"))
+        #expect(blockText.contains("codeLine \"a + b\""))
+        let inlineDisplay = outline("x $$a + b$$ y")
+        #expect(inlineDisplay.contains("math[1]"))
+        #expect(inlineDisplay.contains("text \"a + b\""))
     }
 
     @Test(arguments: [

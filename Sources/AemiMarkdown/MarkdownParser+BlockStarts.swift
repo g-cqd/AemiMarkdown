@@ -107,6 +107,12 @@ extension MarkdownParser {
             startFence(&container, fence, end)
             return .leaf
         }
+        if first == UInt8(ascii: "$"), extensions.contains(.math),
+            BlockScanner.mathFenceOpening(source, state.firstNonspace, end)
+        {
+            startMathFence(&container, end)
+            return .leaf
+        }
         if first == UInt8(ascii: "<"),
             let condition = HTMLBlockScanner.startCondition(
                 source,
@@ -159,6 +165,15 @@ extension MarkdownParser {
         if BlockScanner.isSpaceOrTab(peek(state.offset, end)) { advance(1, columns: true, end) }
         container = addChild(.blockQuote, to: container, slot: Slot.make(.container, .blockQuote, payload: 0, low: 0))
         return .container
+    }
+
+    private mutating func startMathFence(_ container: inout Int, _ end: Int) {
+        let fenceOffset = state.firstNonspace - state.offset
+        container = addChild(.fencedCode, to: container, slot: Slot.make(.container, .codeBlock, payload: 2, low: 0))
+        state.open[container].fenceCharacter = UInt8(ascii: "$")
+        state.open[container].fenceLength = 2
+        state.open[container].fenceOffset = fenceOffset
+        advance(end - state.offset, columns: false, end)
     }
 
     private mutating func startFence(_ container: inout Int, _ fence: (character: UInt8, length: Int), _ end: Int) {

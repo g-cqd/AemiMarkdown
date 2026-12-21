@@ -34,6 +34,7 @@ let package = Package(
             dependencies: [
                 .product(name: "MarkdownLookKit", package: "AemiMarkdown"),
                 .product(name: "AemiMarkdown", package: "AemiMarkdown"),
+                .product(name: "AemiMath", package: "AemiMarkdown"),
                 .product(name: "AemiTestKit", package: "Aemi"), .product(name: "AemiIO", package: "Aemi")
             ],
             swiftSettings: [

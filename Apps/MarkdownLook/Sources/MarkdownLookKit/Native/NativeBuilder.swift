@@ -1,5 +1,6 @@
 internal import AemiLexers
 public import AemiMarkdown
+internal import AemiMath
 internal import AemiMermaidLayout
 internal import AemiMermaidScene
 internal import AemiMermaidSyntax
@@ -132,7 +133,7 @@ struct NativeBuilder {
                 frames.append(frame)
             case .listItem: enterItem()
             case .footnoteDefinition: enterNote()
-            case .codeBlock, .htmlBlock, .frontMatter: code = codeState(for: node.kind)
+            case .codeBlock, .htmlBlock, .frontMatter: code = codeState(for: node)
             case .table: table = TableState(alignments: [])
             case .tableRow: table?.isHeader = node.payload == 1
             case .tableCell:
@@ -155,6 +156,12 @@ struct NativeBuilder {
                 inline = nil
                 if node.kind == .paragraph, let image = finished.soleImage {
                     emit(.image(image), kind: .prose)
+                    return
+                }
+                if node.kind == .paragraph, let tex = finished.soleDisplayMath,
+                    let scene = MathLayout.layout(tex, display: true, metrics: NativeMathFont.metrics)
+                {
+                    emit(.math(NativeMath(source: tex, scene: scene)), kind: .box)
                     return
                 }
                 emitText(

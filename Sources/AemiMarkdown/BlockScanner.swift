@@ -45,12 +45,26 @@ enum BlockScanner {
         return (character, i - index)
     }
 
+    /// Whether `source[index ..< end]` is a display-math opening fence (`$$` followed only by spaces/tabs).
+    static func mathFenceOpening(_ source: Bytes, _ index: Int, _ end: Int) -> Bool {
+        guard index + 1 < end, source[index] == UInt8(ascii: "$"), source[index + 1] == UInt8(ascii: "$") else {
+            return false
+        }
+        var i = index + 2
+        while i < end {
+            guard isSpaceOrTab(source[i]) else { return false }
+            i += 1
+        }
+        return true
+    }
+
     /// The length of a closing code fence of `character` at `index`, if only spaces and tabs follow it.
     static func codeFenceClosing(_ source: Bytes, _ index: Int, _ end: Int, character: UInt8) -> Int? {
         var i = index
         while i < end, source[i] == character { i += 1 }
         let length = i - index
-        guard length >= 3 else { return nil }
+        let minimum = character == UInt8(ascii: "$") ? 2 : 3
+        guard length >= minimum else { return nil }
         while i < end {
             guard isSpaceOrTab(source[i]) else { return nil }
             i += 1

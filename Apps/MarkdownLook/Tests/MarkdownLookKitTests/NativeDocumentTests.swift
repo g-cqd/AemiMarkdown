@@ -1,4 +1,5 @@
 import AemiMarkdown
+import AemiMath
 import AppKit
 import Foundation
 import SwiftUI
@@ -150,6 +151,41 @@ struct NativeDocumentTests {
         #expect(String(table.rows[0][1].characters) == "\u{2611} Done\n\u{2610} Pending")
         #expect(String(table.rows[1][0].characters) == "x | y")
         #expect(String(table.rows[1][1].characters) == "\u{2610} Item")
+    }
+
+    @Test func `display math blocks and inline LaTeX math render natively and to MathML Core`() throws {
+        let md = """
+            Inline $\\alpha^2 + \\beta_i \\leq \\mathbb{R}$.
+
+            $$
+            \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}
+            $$
+            """
+        let built = rows(md)
+        #expect(built.count == 2)
+        guard case .text(let inlineRow) = built[0].content else {
+            Issue.record("expected inline text row")
+            return
+        }
+        let inlineText = String(inlineRow.string.characters)
+        #expect(inlineText.contains("\u{03B1}\u{00B2}"))
+        #expect(inlineText.contains("\u{2264}"))
+        #expect(inlineText.contains("\u{211D}"))
+
+        guard case .math(let displayRow) = built[1].content else {
+            Issue.record("expected native 2D math row")
+            return
+        }
+        #expect(displayRow.scene.width > 0 && displayRow.scene.height > 0)
+        #expect(!displayRow.scene.rules.isEmpty)
+        #expect(!displayRow.scene.polylines.isEmpty)
+
+        // HTML renderer emits W3C MathML Core (<math>, <mfrac>, <msqrt>).
+        let doc = MarkdownParser.parse(Array(md.utf8), extensions: .github)
+        let html = MarkdownHTMLRenderer().body(doc)
+        #expect(html.contains("<math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\">"))
+        #expect(html.contains("<math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"block\">"))
+        #expect(html.contains("<mfrac>") && html.contains("<msqrt>"))
     }
 
     @Test

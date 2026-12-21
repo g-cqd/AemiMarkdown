@@ -1,3 +1,4 @@
+public import AemiMath
 public import AemiMermaidScene
 public import AemiMermaidSyntax
 internal import Foundation
@@ -70,6 +71,8 @@ public enum NativeContent: Sendable {
     case code(NativeCode)
     case table(NativeTable)
     case diagram(NativeDiagram)
+    /// Display math (`$$…$$` or ```` ```math ````) laid out by `AemiMath` into a 2D vector scene.
+    case math(NativeMath)
     /// A paragraph that is one image.
     case image(NativeImage)
     /// A document's head, as a panel of its properties.
@@ -135,6 +138,17 @@ public struct NativeTable: Sendable {
 public enum NativeDiagram: Sendable {
     case scene(DiagramScene)
     case pie(PieDiagram)
+}
+
+@available(macOS 26.0, *)
+public struct NativeMath: Sendable, Equatable {
+    public var source: String
+    public var scene: MathScene
+
+    public init(source: String, scene: MathScene) {
+        self.source = source
+        self.scene = scene
+    }
 }
 
 /// A document read once into rows.

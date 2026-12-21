@@ -221,4 +221,40 @@ theorem unpackKindRaw_spec (aux : UInt64) :
   unfold unpackKindRaw_pre unpackKindRaw_post unpackKindRaw
   bv_decide
 
+/-- Precondition of `MathLimits.budgetAdmits(nodes:maxNodes:depth:maxDepth:)`. -/
+def budgetAdmits_pre (nodes : Int64) (maxNodes : Int64) (depth : Int64) (maxDepth : Int64) : Prop :=
+  (nodes ≥ 0) ∧ (maxNodes ≥ 0) ∧ (depth ≥ 0) ∧ (maxDepth ≥ 0)
+
+/-- Postcondition of `MathLimits.budgetAdmits(nodes:maxNodes:depth:maxDepth:)`. -/
+def budgetAdmits_post (nodes : Int64) (maxNodes : Int64) (depth : Int64) (maxDepth : Int64) (result : Int64) : Prop :=
+  (result ≥ 0) ∧ (result ≤ 1) ∧ ((result = 1) → ((nodes < maxNodes) ∧ (depth ≤ maxDepth))) ∧ (((nodes ≥ maxNodes) ∨ (depth > maxDepth)) → (result = 0))
+
+/-- Executable Lean 4 model lifted from `MathLimits.budgetAdmits(nodes:maxNodes:depth:maxDepth:)`. -/
+def budgetAdmits (nodes : Int64) (maxNodes : Int64) (depth : Int64) (maxDepth : Int64) : Int64 :=
+  if ((nodes < maxNodes) ∧ (depth ≤ maxDepth)) then 1 else 0
+
+/-- Kernel-checked functional specification theorem for `MathLimits.budgetAdmits(nodes:maxNodes:depth:maxDepth:)`. -/
+theorem budgetAdmits_spec (nodes : Int64) (maxNodes : Int64) (depth : Int64) (maxDepth : Int64) :
+    budgetAdmits_pre nodes maxNodes depth maxDepth → budgetAdmits_post nodes maxNodes depth maxDepth (budgetAdmits nodes maxNodes depth maxDepth) := by
+  unfold budgetAdmits_pre budgetAdmits_post budgetAdmits
+  bv_decide
+
+/-- Precondition of `MathScene.clampedExtent(_:)`. -/
+def clampedExtent_pre (extent : Int64) : Prop :=
+  (extent ≥ (-1000000)) ∧ (extent ≤ 1000000)
+
+/-- Postcondition of `MathScene.clampedExtent(_:)`. -/
+def clampedExtent_post (extent : Int64) (result : Int64) : Prop :=
+  (result ≥ 0) ∧ ((extent ≥ 0) → (result = extent)) ∧ ((extent < 0) → (result = 0))
+
+/-- Executable Lean 4 model lifted from `MathScene.clampedExtent(_:)`. -/
+def clampedExtent (extent : Int64) : Int64 :=
+  if (extent < 0) then 0 else extent
+
+/-- Kernel-checked functional specification theorem for `MathScene.clampedExtent(_:)`. -/
+theorem clampedExtent_spec (extent : Int64) :
+    clampedExtent_pre extent → clampedExtent_post extent (clampedExtent extent) := by
+  unfold clampedExtent_pre clampedExtent_post clampedExtent
+  bv_decide
+
 end AemiMarkdownSpec

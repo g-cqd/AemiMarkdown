@@ -45,6 +45,7 @@ let contractsDependency: Package.Dependency = .package(
             name: "MarkdownLookKit",
             dependencies: [
                 "AemiMarkdown",
+                "AemiMath",
                 .product(name: "AemiFrontMatter", package: "AemiHMMML"),
                 .product(name: "AemiHMMML", package: "AemiHMMML"),
                 .product(name: "AemiJSONCore", package: "AemiJSON"),
@@ -80,7 +81,8 @@ let package = Package(
     name: "AemiMarkdown",
     platforms: [.macOS(.v15), .iOS(.v18), .tvOS(.v18), .watchOS(.v11), .visionOS(.v2)],
     products: [
-        .library(name: "AemiMarkdown", targets: ["AemiMarkdown"])
+        .library(name: "AemiMarkdown", targets: ["AemiMarkdown"]),
+        .library(name: "AemiMath", targets: ["AemiMath"])
     ] + lookProducts,
     dependencies: [aemiDependency, htmlDependency, hmmmlDependency, regexDependency, contractsDependency]
         + lookDependencies
@@ -97,10 +99,18 @@ let package = Package(
             ],
             swiftSettings: kernelSettings
         ),
+        .target(
+            name: "AemiMath",
+            dependencies: [
+                .product(name: "Contracts", package: "Contracts")
+            ],
+            swiftSettings: kernelSettings
+        ),
         .testTarget(
             name: "AemiMarkdownTests",
             dependencies: [
                 "AemiMarkdown",
+                "AemiMath",
                 .product(name: "AemiHTML", package: "AemiHTML"),
                 .product(name: "AemiFrontMatter", package: "AemiHMMML"),
                 .product(name: "AemiHMMMLCore", package: "AemiHMMML"),

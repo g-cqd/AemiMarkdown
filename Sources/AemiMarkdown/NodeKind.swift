@@ -17,7 +17,7 @@ public enum NodeKind: UInt8, Sendable, CaseIterable {
     case footnoteDefinition
     /// The label of a footnote definition, as a range of the source (without `[^` and `]`).
     case footnoteLabel
-    /// A container whose children are ``codeLine`` leaves, after an optional ``infoString``. Payload: 1 if fenced.
+    /// A container whose children are ``codeLine`` leaves, after an optional ``infoString``. Payload: 0 indented, 1 fenced, 2 display math (`$$` fence).
     case codeBlock
     /// A container whose children are ``codeLine`` leaves. The lines are raw HTML, shown as text.
     case htmlBlock

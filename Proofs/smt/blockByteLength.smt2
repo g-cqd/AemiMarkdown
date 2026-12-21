@@ -1,6 +1,6 @@
 ; id: blockByteLength
 ; claim: formal contract and trap-freedom proof for BlockIndex.blockByteLength(startOffset:endOffset:)
-; expect: sat unsat unsat unsat
+; expect: sat unsat unsat unsat unsat
 (set-logic QF_BV)
 (declare-const |startOffset| (_ BitVec 64))
 (declare-const |endOffset| (_ BitVec 64))
@@ -26,5 +26,11 @@
 ; obligation: blockByteLength_ensures_2 (postcondition `startOffset + result == endOffset` holds on all exit paths)
 (push)
 (assert (and (and (bvsge |startOffset| (_ bv0 64)) (bvsge |endOffset| |startOffset|)) (not (= (bvadd |startOffset| (bvsub |endOffset| |startOffset|)) |endOffset|))))
+(check-sat)
+(pop)
+
+; obligation: blockByteLength_trap-freedom_2 (checked `+` does not overflow)
+(push)
+(assert (and (and (bvsge |startOffset| (_ bv0 64)) (bvsge |endOffset| |startOffset|)) (not (= (bvadd ((_ sign_extend 1) |startOffset|) ((_ sign_extend 1) (bvsub |endOffset| |startOffset|))) ((_ sign_extend 1) ((_ extract 63 0) (bvadd ((_ sign_extend 1) |startOffset|) ((_ sign_extend 1) (bvsub |endOffset| |startOffset|)))))))))
 (check-sat)
 (pop)

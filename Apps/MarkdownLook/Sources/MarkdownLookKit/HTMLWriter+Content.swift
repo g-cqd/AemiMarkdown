@@ -1,5 +1,6 @@
 internal import AemiKernel
 internal import AemiMarkdown
+internal import AemiMath
 
 @available(macOS 26.0, *)
 extension HTMLWriter {
@@ -25,6 +26,14 @@ extension HTMLWriter {
     }
 
     mutating func leaf(_ node: MarkdownNode) {
+        if inInlineMath {
+            switch node.kind {
+                case .text: inlineMathBuffer += String(decoding: document.source[node.range], as: UTF8.self)
+                case .softBreak: inlineMathBuffer.append("\n")
+                default: break
+            }
+            return
+        }
         switch node.kind {
             case .text:
                 if let kind = autolinkKind { return writeAutolink(node, kind: kind) }
@@ -109,7 +118,17 @@ extension HTMLWriter {
                 _ = prepareDetailsForBlock(kind: .codeBlock)
             }
         }
-        if !isHTML, options.drawsDiagrams, language.lowercased() == "mermaid",
+        let mathBlock = isMathBlock
+        isMathBlock = false
+        let langLower = language.lowercased()
+        if !isHTML, mathBlock || langLower == "math" || langLower == "latex" || langLower == "tex" {
+            let raw = String(decoding: code, as: UTF8.self)
+            if let mathml = MathMLRenderer.render(raw, display: true) {
+                out += "<div class=\"math-block\">" + mathml + "</div>\n"
+                return
+            }
+        }
+        if !isHTML, options.drawsDiagrams, langLower == "mermaid",
             let svg = MermaidFence.svg(Self.wellFormed(code), embedsStyle: embedsDiagramStyle)
         {
             out += "<figure>" + svg + "</figure>\n"

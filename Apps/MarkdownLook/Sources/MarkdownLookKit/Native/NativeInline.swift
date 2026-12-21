@@ -1,4 +1,5 @@
 internal import AemiMarkdown
+internal import AemiMath
 internal import Foundation
 internal import SwiftUI
 
@@ -13,6 +14,11 @@ struct NativeInline {
     private var emphasis = 0
     private var strike = 0
     private var code = 0
+    private var mathDepth = 0
+    private var mathDisplay = false
+    private var mathBuffer = ""
+    private var soleDisplayMathSource: String?
+    private var mathSpanCount = 0
     private var image = 0
     /// The images met, with what each is inside of.
     private var images: [NativeImage] = []
@@ -40,14 +46,28 @@ struct NativeInline {
         return only
     }
 
+    /// The display-math TeX source when this paragraph is solely a single `$$…$$` expression.
+    var soleDisplayMath: String? {
+        guard mathSpanCount == 1, !hasWords, images.isEmpty, let tex = soleDisplayMathSource else { return nil }
+        return tex
+    }
+
     mutating func enter(_ node: MarkdownNode) {
         switch node.kind {
             case .emphasis: emphasis += 1
             case .strong: strong += 1
             case .strikethrough: strike += 1
-            case .codeSpan, .math:
+            case .codeSpan:
                 trimAfterBreak = false
                 code += 1
+            case .math:
+                trimAfterBreak = false
+                mathDepth += 1
+                if mathDepth == 1 {
+                    mathDisplay = node.payload == 1
+                    mathBuffer = ""
+                    mathSpanCount += 1
+                }
             case .link:
                 inLink = true
                 link = nil
@@ -68,7 +88,24 @@ struct NativeInline {
             case .emphasis: emphasis -= 1
             case .strong: strong -= 1
             case .strikethrough: strike -= 1
-            case .codeSpan, .math: code -= 1
+            case .codeSpan: code -= 1
+            case .math:
+                mathDepth -= 1
+                if mathDepth == 0 {
+                    let tex = mathBuffer
+                    mathBuffer = ""
+                    if mathDisplay, !hasWords, images.isEmpty, mathSpanCount == 1 {
+                        soleDisplayMathSource = tex
+                    }
+                    let rendered = MathUnicodeRenderer.renderInline(tex) ?? tex
+                    var run = AttributedString(rendered)
+                    run.font = NativeMathFont.font(size: 16, italic: false, bold: false, isText: false)
+                    if let target = link { run.link = target }
+                    if !mathDisplay || hasWords || !images.isEmpty || mathSpanCount > 1 {
+                        hasWords = true
+                    }
+                    string.append(run)
+                }
             case .link:
                 // An image inside this link leads where the link does (the destination is known by now, whichever came first).
                 if imageInLink, let last = images.indices.last { images[last].link = link }
@@ -82,6 +119,14 @@ struct NativeInline {
     }
 
     mutating func leaf(_ node: MarkdownNode, in document: MarkdownDocument) {
+        if mathDepth > 0 {
+            switch node.kind {
+                case .text: mathBuffer += String(decoding: document.source[node.range], as: UTF8.self)
+                case .softBreak: mathBuffer.append("\n")
+                default: break
+            }
+            return
+        }
         func text(_ range: Range<Int>) -> String { String(decoding: document.source[range], as: UTF8.self) }
         switch node.kind {
             case .linkDestination:
