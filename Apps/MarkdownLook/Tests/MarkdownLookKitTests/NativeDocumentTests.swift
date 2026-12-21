@@ -181,12 +181,33 @@ struct NativeDocumentTests {
             return
         }
         let inlineText = String(inlineRow.string.characters)
-        #expect(inlineText.contains("\u{03B1}2"))  // real raised baselineOffset superscript (not Unicode ²)
+        #expect(inlineText.contains("\u{1D6FC}2"))  // italic Greek alpha + ScriptKey(.sup)
         #expect(inlineText.contains("\u{2264}"))
         #expect(inlineText.contains("\u{211D}"))
-        // Verify the superscript run actually carries a positive baselineOffset.
-        let hasRaisedSuperscript = inlineRow.string.runs.contains { ($0.baselineOffset ?? 0) > 0 }
-        #expect(hasRaisedSuperscript)
+        // Verify the superscript run carries `ScriptKey = .sup` and `MathRunKey = true`.
+        let hasSupScript = inlineRow.string.runs.contains {
+            $0[ScriptKey.self] == .sup && $0[MathRunKey.self] == true
+        }
+        #expect(hasSupScript)
+
+        // Complex inline math (`\sqrt{...}`, `\frac{...}{...}`) inside a table cell tags `InlineMathKey`
+        // and renders a real 2D OpenType MATH template image.
+        let tableMD = """
+            | Formula | Value |
+            | --- | --- |
+            | $\\alpha \\to \\beta$ | $\\sqrt{x^2 + y^2}$ |
+            """
+        guard case .table(let mathTable) = rows(tableMD)[0].content else {
+            Issue.record("expected table row")
+            return
+        }
+        let simpleCell = mathTable.rows[0][0]
+        #expect(simpleCell.runs.contains { $0[MathRunKey.self] == true })
+        let radicalCell = mathTable.rows[0][1]
+        let inlineTex = try #require(radicalCell.runs.compactMap { $0[InlineMathKey.self] }.first)
+        #expect(inlineTex == #"\sqrt{x^2 + y^2}"#)
+        let template = try #require(NativeMathInline.renderTemplate(tex: inlineTex, pointSize: 15))
+        #expect(template.image.isTemplate && template.image.size.width > 0 && template.image.size.height > 0)
 
         guard case .math(let displayRow) = built[1].content else {
             Issue.record("expected native 2D math row")

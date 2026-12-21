@@ -11,6 +11,7 @@ extension MathSymbols {
             case .bold: return shiftASCII(v, upper: 0x1D400, lower: 0x1D41A, digit: 0x1D7CE, fallback: scalar)
             case .italic:
                 if v == 0x68 { return UnicodeScalar(0x210E)! }
+                if let greek = italicGreek(v) { return greek }
                 return shiftASCII(v, upper: 0x1D434, lower: 0x1D44E, digit: nil, fallback: scalar)
             case .boldItalic: return shiftASCII(v, upper: 0x1D468, lower: 0x1D482, digit: nil, fallback: scalar)
             case .sansSerif: return shiftASCII(v, upper: 0x1D5A0, lower: 0x1D5BA, digit: 0x1D7E2, fallback: scalar)
@@ -27,6 +28,22 @@ extension MathSymbols {
             out.unicodeScalars.append(styledCharacter(scalar, variant: variant))
         }
         return out
+    }
+
+    private static func italicGreek(_ v: UInt32) -> UnicodeScalar? {
+        // Greek lowercase α (0x03B1) .. ω (0x03C9) -> Mathematical Italic Small α (0x1D6FC) .. ω (0x1D714)
+        if (0x03B1 ... 0x03C9).contains(v) {
+            return UnicodeScalar(0x1D6FC + (v - 0x03B1))
+        }
+        switch v {
+            case 0x03F5: return UnicodeScalar(0x1D716)  // ϵ -> 𝜖
+            case 0x03D1: return UnicodeScalar(0x1D717)  // ϑ -> 𝜗
+            case 0x03F0: return UnicodeScalar(0x1D718)  // ϰ -> 𝜘
+            case 0x03D5: return UnicodeScalar(0x1D719)  // ϕ -> 𝜙
+            case 0x03F1: return UnicodeScalar(0x1D71A)  // ϱ -> 𝜚
+            case 0x03D6: return UnicodeScalar(0x1D71B)  // ϖ -> 𝜛
+            default: return nil
+        }
     }
 
     private static func shiftASCII(

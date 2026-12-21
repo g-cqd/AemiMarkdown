@@ -295,6 +295,17 @@ struct NativeMathView: View {
     }
 
     private func draw(scene: MathScene, in cg: CGContext, inkColor: CGColor) {
+        Self.draw(scene: scene, in: cg, em: em, originX: padX, originY: padY, inkColor: inkColor)
+    }
+
+    nonisolated static func draw(
+        scene: MathScene,
+        in cg: CGContext,
+        em: CGFloat,
+        originX: CGFloat,
+        originY: CGFloat,
+        inkColor: CGColor
+    ) {
         cg.saveGState()
         defer { cg.restoreGState() }
         cg.setFillColor(inkColor)
@@ -303,8 +314,6 @@ struct NativeMathView: View {
         cg.setAllowsAntialiasing(true)
         cg.setShouldSmoothFonts(true)
 
-        let originX = padX
-        let originY = padY
         let measurer = CoreTextMathMeasurer.shared
 
         // 1. Rules (fraction bars, radical vinculum, overlines/underlines)
@@ -352,7 +361,7 @@ struct NativeMathView: View {
             cg.restoreGState()
         }
 
-        // 4. Text runs drawn at exact CoreText typographic baseline (zero 0.78 height heuristic!)
+        // 4. Text runs drawn at exact CoreText typographic baseline
         for run in scene.runs where !run.text.isEmpty {
             let ptSize = max(8, CGFloat(run.fontSizeEm) * em)
             let ctFont: CTFont
@@ -384,156 +393,5 @@ struct NativeMathView: View {
             CTLineDraw(line, cg)
             cg.restoreGState()
         }
-    }
-}
-
-/// Builds rich inline `AttributedString` runs for inline `$…$` math using authentic Unicode Mathematical
-/// Italic glyphs from `STIXTwoMath-Regular` and real raised/lowered `baselineOffset` + scaled fonts for
-/// superscripts and subscripts.
-@available(macOS 26.0, *)
-enum NativeMathInline {
-    private struct RunStyle {
-        let size: CGFloat
-        let offset: CGFloat
-        let italic: Bool
-        let bold: Bool
-        let isText: Bool
-        let link: URL?
-
-        func plain(size: CGFloat? = nil, offset: CGFloat? = nil) -> RunStyle {
-            RunStyle(
-                size: size ?? self.size,
-                offset: offset ?? self.offset,
-                italic: false,
-                bold: false,
-                isText: false,
-                link: link
-            )
-        }
-    }
-
-    static func attributed(_ source: String, baseSize: CGFloat = 16, link: URL? = nil) -> AttributedString {
-        let base = RunStyle(size: baseSize, offset: 0, italic: false, bold: false, isText: false, link: link)
-        guard let expr = MathParser.parse(source, display: false) else {
-            var fallback = AttributedString()
-            appendRun(source, style: base, into: &fallback)
-            return fallback
-        }
-        var out = AttributedString()
-        append(expr.root, variant: .normal, style: base, into: &out)
-        return out
-    }
-
-    private static func append(
-        _ node: MathNode,
-        variant: MathStyleVariant,
-        style: RunStyle,
-        into out: inout AttributedString
-    ) {
-        switch node {
-            case .atom(let kind, let text, let atomVariant):
-                let baseVar = atomVariant != .normal ? atomVariant : variant
-                let effective: MathStyleVariant =
-                    (kind == .identifier && baseVar == .normal && text.count == 1) ? .italic : baseVar
-                let styled = MathSymbols.styledText(text, variant: effective)
-                let padL = (kind == .binary || kind == .relation) && !out.characters.isEmpty ? " " : ""
-                let padR = (kind == .binary || kind == .relation || kind == .punctuation) ? " " : ""
-                let runStyle = RunStyle(
-                    size: style.size,
-                    offset: style.offset,
-                    italic: false,
-                    bold: effective == .bold || effective == .boldItalic,
-                    isText: kind == .operatorName,
-                    link: style.link
-                )
-                appendRun(padL + styled + padR, style: runStyle, into: &out)
-            case .text(let s):
-                let textStyle = RunStyle(
-                    size: style.size,
-                    offset: style.offset,
-                    italic: false,
-                    bold: false,
-                    isText: true,
-                    link: style.link
-                )
-                appendRun(s, style: textStyle, into: &out)
-            case .space(let kind):
-                if kind != .negativeThin { appendRun(" ", style: style, into: &out) }
-            case .row(let children):
-                appendRow(children, variant: variant, style: style, into: &out)
-            case .scripts(let base, let sub, let sup, _):
-                append(base, variant: variant, style: style, into: &out)
-                let scriptSize = max(9, style.size * 0.72)
-                if let sub {
-                    append(
-                        sub,
-                        variant: variant,
-                        style: style.plain(size: scriptSize, offset: style.offset - style.size * 0.20),
-                        into: &out
-                    )
-                }
-                if let sup {
-                    append(
-                        sup,
-                        variant: variant,
-                        style: style.plain(size: scriptSize, offset: style.offset + style.size * 0.36),
-                        into: &out
-                    )
-                }
-            case .styled(let innerVariant, let body):
-                append(body, variant: innerVariant, style: style, into: &out)
-            case .displayStyle(_, let body):
-                append(body, variant: variant, style: style, into: &out)
-            case .delimited(let open, let close, let body):
-                if !open.isEmpty { appendRun(open, style: style, into: &out) }
-                append(body, variant: variant, style: style, into: &out)
-                if !close.isEmpty { appendRun(close, style: style, into: &out) }
-            case .root(let index, let radicand):
-                if let index {
-                    let idxSize = max(8, style.size * 0.62)
-                    append(
-                        index,
-                        variant: variant,
-                        style: style.plain(size: idxSize, offset: style.offset + style.size * 0.36),
-                        into: &out
-                    )
-                }
-                appendRun("\u{221A}(", style: style, into: &out)
-                append(radicand, variant: variant, style: style, into: &out)
-                appendRun(")", style: style, into: &out)
-            default:
-                let fallback = MathUnicodeRenderer.renderInline(MathExpression(display: false, root: node, source: ""))
-                appendRun(fallback, style: style, into: &out)
-        }
-    }
-
-    private static func appendRow(
-        _ children: [MathNode],
-        variant: MathStyleVariant,
-        style: RunStyle,
-        into out: inout AttributedString
-    ) {
-        var prevKind: MathAtomKind?
-        for child in children {
-            if case .atom(let k, let t, let v) = child, k == .binary,
-                prevKind == nil || prevKind == .open || prevKind == .relation || prevKind == .binary
-                    || prevKind == .punctuation || prevKind == .bigOperator
-            {
-                let effective = v != .normal ? v : variant
-                appendRun(MathSymbols.styledText(t, variant: effective), style: style, into: &out)
-            } else {
-                append(child, variant: variant, style: style, into: &out)
-            }
-            if case .atom(let k, _, _) = child { prevKind = k } else { prevKind = .ordinary }
-        }
-    }
-
-    private static func appendRun(_ text: String, style: RunStyle, into out: inout AttributedString) {
-        guard !text.isEmpty else { return }
-        var run = AttributedString(text)
-        run.font = NativeMathFont.font(size: style.size, italic: style.italic, bold: style.bold, isText: style.isText)
-        if style.offset != 0 { run.baselineOffset = style.offset }
-        if let link = style.link { run.link = link }
-        out.append(run)
     }
 }

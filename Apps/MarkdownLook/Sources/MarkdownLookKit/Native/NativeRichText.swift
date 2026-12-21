@@ -98,12 +98,15 @@ enum NativeRichText {
             interpolationCount: string.runs.count
         )
         let spaceWidth = monospacedSpace(fonts)
+        let styleCtx = RunStyleContext(size: size, codeScale: codeScale, fonts: fonts, spaceWidth: spaceWidth)
         for run in string.runs {
             var plain = AttributedString(string[run.range])
             plain.inlinePresentationIntent = nil
             plain.strikethroughStyle = nil
             plain.foregroundColor = nil
             plain[ScriptKey.self] = nil
+            plain[MathRunKey.self] = nil
+            plain[InlineMathKey.self] = nil
             let intent = run.inlinePresentationIntent ?? []
             let isEdged = intent.contains(.code) || (run.link.flatMap(NativeLink.parse)?.scheme == NativeLink.note)
             if isEdged { map.append(written) }
@@ -117,42 +120,84 @@ enum NativeRichText {
                 if inserted.contains(index) { map.append(written) }
             }
             if isEdged { map.append(written) }
-            var piece = Text(plain)
-            if intent.contains(.emphasized) { piece = piece.italic() }
-            if intent.contains(.stronglyEmphasized) { piece = piece.fontWeight(.semibold) }
-            if run.strikethroughStyle != nil { piece = piece.strikethrough(true, color: NativeTheme.secondary) }
-            if run.strikethroughStyle != nil || run.foregroundColor != nil {
-                piece = piece.foregroundColor(NativeTheme.secondary)
-            }
-            if let script = run[ScriptKey.self] {
-                let shifted = ShiftedRun.of(script, size: size)
-                piece = piece.font(fonts.font(.text, size: shifted.size)).customAttribute(shifted.run)
-                needsRenderer = true
-            }
-            if let link = run.link {
-                let isNote = NativeLink.parse(link)?.scheme == NativeLink.note
-                piece = piece.foregroundColor(NativeTheme.link)
-                if isNote {
-                    let edge = Text("\u{00A0}").font(fonts.font(.code, size: size * 0.75 * 0.1 / spaceWidth))
-                    piece = Text("\(edge)\(piece.font(fonts.font(.text, size: size * 0.75)))\(edge)")
-                        .customAttribute(NoteRaise())
-                    needsRenderer = true
-                } else {
-                    piece = piece.customAttribute(LinkUnderline(url: link))
-                    needsRenderer = true
-                }
-            }
-            if intent.contains(.code) {
-                let pad = size * codeScale * 0.3
-                let edge = Text("\u{00A0}").font(fonts.font(.code, size: pad / spaceWidth))
-                piece = piece.font(fonts.font(.code, size: size * codeScale))
-                piece = Text("\(edge)\(piece)\(edge)").customAttribute(CodePill())
-                needsRenderer = true
-            }
+            let piece = styledPiece(
+                for: run,
+                plain: plain,
+                intent: intent,
+                ctx: styleCtx,
+                needsRenderer: &needsRenderer
+            )
             interpolation.appendInterpolation(piece)
         }
         map.append(written)
         return (Text(LocalizedStringKey(stringInterpolation: interpolation)), needsRenderer, map)
+    }
+
+    private struct RunStyleContext {
+        let size: CGFloat
+        let codeScale: CGFloat
+        let fonts: NativeFonts
+        let spaceWidth: CGFloat
+    }
+
+    private static func styledPiece(
+        for run: AttributedString.Runs.Element,
+        plain: AttributedString,
+        intent: InlinePresentationIntent,
+        ctx: RunStyleContext,
+        needsRenderer: inout Bool
+    ) -> Text {
+        if let tex = run[InlineMathKey.self],
+            let rendered = NativeMathInline.renderTemplate(tex: tex, pointSize: ctx.size)
+        {
+            var piece = Text(Image(nsImage: rendered.image)).baselineOffset(-rendered.descent)
+            if let link = run.link {
+                piece = piece.foregroundColor(NativeTheme.link).customAttribute(LinkUnderline(url: link))
+                needsRenderer = true
+            }
+            return piece
+        }
+        var piece = Text(plain)
+        let isMathRun = run[MathRunKey.self] == true
+        if intent.contains(.emphasized) { piece = piece.italic() }
+        if intent.contains(.stronglyEmphasized) { piece = piece.fontWeight(.semibold) }
+        if run.strikethroughStyle != nil { piece = piece.strikethrough(true, color: NativeTheme.secondary) }
+        if run.strikethroughStyle != nil || run.foregroundColor != nil {
+            piece = piece.foregroundColor(NativeTheme.secondary)
+        }
+        if let script = run[ScriptKey.self] {
+            let shifted = ShiftedRun.of(script, size: ctx.size)
+            let scriptFont =
+                isMathRun
+                ? NativeMathFont.font(size: shifted.size * 1.05, italic: false, bold: false, isText: false)
+                : ctx.fonts.font(.text, size: shifted.size)
+            piece = piece.font(scriptFont).customAttribute(shifted.run)
+            needsRenderer = true
+        } else if isMathRun {
+            piece = piece.font(NativeMathFont.font(size: ctx.size * 1.08, italic: false, bold: false, isText: false))
+        }
+        if let link = run.link {
+            piece = applyLink(link, to: piece, ctx: ctx)
+            needsRenderer = true
+        }
+        if intent.contains(.code) {
+            let pad = ctx.size * ctx.codeScale * 0.3
+            let edge = Text("\u{00A0}").font(ctx.fonts.font(.code, size: pad / ctx.spaceWidth))
+            piece = piece.font(ctx.fonts.font(.code, size: ctx.size * ctx.codeScale))
+            piece = Text("\(edge)\(piece)\(edge)").customAttribute(CodePill())
+            needsRenderer = true
+        }
+        return piece
+    }
+
+    private static func applyLink(_ link: URL, to piece: Text, ctx: RunStyleContext) -> Text {
+        let styled = piece.foregroundColor(NativeTheme.link)
+        if NativeLink.parse(link)?.scheme == NativeLink.note {
+            let edge = Text("\u{00A0}").font(ctx.fonts.font(.code, size: ctx.size * 0.75 * 0.1 / ctx.spaceWidth))
+            return Text("\(edge)\(styled.font(ctx.fonts.font(.text, size: ctx.size * 0.75)))\(edge)")
+                .customAttribute(NoteRaise())
+        }
+        return styled.customAttribute(LinkUnderline(url: link))
     }
 
     /// A code span breaks as the page breaks it: after a hyphen, which the typesetter takes as no place to break (it falls back to a slash), and not after a slash, which it takes as one.
