@@ -159,7 +159,7 @@ struct NativeBuilder {
                     return
                 }
                 if node.kind == .paragraph, let tex = finished.soleDisplayMath,
-                    let scene = MathLayout.layout(tex, display: true, metrics: NativeMathFont.metrics)
+                    let scene = MathLayout.layout(tex, display: true, measurer: NativeMathFont.measurer)
                 {
                     emit(.math(NativeMath(source: tex, scene: scene)), kind: .box)
                     return

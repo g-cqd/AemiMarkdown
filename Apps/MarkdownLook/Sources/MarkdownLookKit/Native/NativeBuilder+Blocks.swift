@@ -17,7 +17,7 @@ extension NativeBuilder {
         if state.isHTML, SafeHTML.isOnlyComments(raw) || handleDetailsHTMLBlock(raw) { return }
         let langLower = state.language.lowercased()
         if !state.isHTML, state.isMath || langLower == "math" || langLower == "latex" || langLower == "tex",
-            let scene = MathLayout.layout(raw, display: true, metrics: NativeMathFont.metrics)
+            let scene = MathLayout.layout(raw, display: true, measurer: NativeMathFont.measurer)
         {
             pendingSource = state.isMath ? "$$\n\(raw)\n$$" : "```\(state.language)\n\(raw)\n```"
             emit(.math(NativeMath(source: raw, scene: scene)), kind: .box)

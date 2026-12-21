@@ -194,7 +194,29 @@ struct NativeDocumentTests {
         }
         #expect(displayRow.scene.width > 0 && displayRow.scene.height > 0)
         #expect(!displayRow.scene.rules.isEmpty)
-        #expect(!displayRow.scene.polylines.isEmpty)
+        #expect(!displayRow.scene.glyphs.isEmpty || !displayRow.scene.polylines.isEmpty)
+
+        // Verify OpenType MATH table (`STIXTwoMath.otf`) loaded real constants, italic corrections, and MathVariants.
+        if let otTable = CoreTextMathMeasurer.shared.table {
+            #expect(otTable.metrics.axisHeight > 0.20 && otTable.metrics.axisHeight < 0.35)
+            #expect(otTable.metrics.fractionRuleThickness > 0.04 && otTable.metrics.fractionRuleThickness < 0.12)
+            #expect(!otTable.italicCorrections.isEmpty)
+            #expect(!otTable.verticalConstructions.isEmpty)
+            #expect(
+                CoreTextMathMeasurer.shared.stretchVertical(symbol: "(", targetHeightEm: 2.2, centerOnAxis: true) != nil
+            )
+            #expect(
+                CoreTextMathMeasurer.shared.stretchVertical(
+                    symbol: "\u{221A}",
+                    targetHeightEm: 1.4,
+                    centerOnAxis: false
+                ) != nil
+            )
+            #expect(
+                CoreTextMathMeasurer.shared.stretchVertical(symbol: "\u{222B}", targetHeightEm: 1.8, centerOnAxis: true)
+                    != nil
+            )
+        }
 
         // HTML renderer emits W3C MathML Core (<math>, <mfrac>, <msqrt>).
         let doc = MarkdownParser.parse(Array(md.utf8), extensions: .github)

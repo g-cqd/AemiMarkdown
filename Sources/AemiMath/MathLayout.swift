@@ -1,10 +1,12 @@
 internal import Contracts
 
-/// Pure-Swift TeX box-model layout engine producing a platform-neutral 2D ``MathScene`` (em-normalized
-/// coordinates: origin `(0, 0)` at left edge on the main math baseline, `+y` downward).
+/// Pure-Swift TeX / MathML Core box-model layout engine producing a platform-neutral 2D ``MathScene``
+/// (em-normalized coordinates: origin `(0, 0)` at top-left of the scene, `+y` downward).
 ///
-/// Mirrors `AemiMermaidLayout` -> `DiagramScene`: the same ``MathScene`` renders into SwiftUI `Canvas`
-/// (`NativeMathView`), CoreGraphics `CGContext` (Quick Look thumbnails), or standalone vector `<svg>`.
+/// When given an OpenType `MATH` ``MathFontMeasurer`` (such as CoreText + `STIXTwoMath.otf` on macOS),
+/// this matches WebKit's MathML Core renderer: real glyph ink bounding boxes, real `MathVariants`
+/// stretchy delimiters `(`, `)`, `{`, `}`, `[`, `]`, real `STIXTwoMath` display `∫` / `∑` and `√`
+/// surd glyphs, OpenType italic corrections, and exact `MathConstants` shifts.
 public struct MathScene: Sendable, Equatable {
     public struct TextRun: Sendable, Equatable {
         public let x: Double
@@ -14,6 +16,15 @@ public struct MathScene: Sendable, Equatable {
         public let italic: Bool
         public let bold: Bool
         public let isTextFont: Bool
+    }
+
+    /// A single font glyph drawn directly by its OpenType `CGGlyph` ID from the math font (`STIXTwoMath`).
+    /// Used for stretched delimiters, display integrals/summations, and radical surds from `MathVariants`.
+    public struct GlyphRun: Sendable, Equatable {
+        public let x: Double
+        public let baselineY: Double
+        public let glyphID: UInt16
+        public let fontSizeEm: Double
     }
 
     public struct Rule: Sendable, Equatable {
@@ -45,6 +56,7 @@ public struct MathScene: Sendable, Equatable {
     /// Distance below the main baseline in em units (`>= 0`).
     public var descent: Double
     public var runs: [TextRun]
+    public var glyphs: [GlyphRun]
     public var rules: [Rule]
     public var polylines: [Polyline]
 
@@ -55,6 +67,7 @@ public struct MathScene: Sendable, Equatable {
         ascent: Double = 0,
         descent: Double = 0,
         runs: [TextRun] = [],
+        glyphs: [GlyphRun] = [],
         rules: [Rule] = [],
         polylines: [Polyline] = []
     ) {
@@ -62,6 +75,7 @@ public struct MathScene: Sendable, Equatable {
         self.ascent = max(0, ascent)
         self.descent = max(0, descent)
         self.runs = runs
+        self.glyphs = glyphs
         self.rules = rules
         self.polylines = polylines
     }
@@ -79,12 +93,17 @@ public struct MathScene: Sendable, Equatable {
     }
 }
 
-/// Lay out a ``MathExpression`` into a 2D ``MathScene`` using ``MathFontMetrics``.
+/// Lay out a ``MathExpression`` into a 2D ``MathScene`` using ``MathFontMeasurer``.
 public struct MathLayout: Sendable {
-    let metrics: MathFontMetrics
+    let measurer: any MathFontMeasurer
+    var metrics: MathFontMetrics { measurer.metrics }
+
+    public init(measurer: any MathFontMeasurer) {
+        self.measurer = measurer
+    }
 
     public init(metrics: MathFontMetrics = .stixTwoDefaults) {
-        self.metrics = metrics
+        self.measurer = FallbackMathFontMeasurer(metrics: metrics)
     }
 
     public func layout(_ expression: MathExpression) -> MathScene {
@@ -92,6 +111,16 @@ public struct MathLayout: Sendable {
         var scene = MathScene(width: box.width, ascent: box.ascent, descent: box.descent)
         flatten(box, originX: 0, baselineY: box.ascent, into: &scene)
         return scene
+    }
+
+    public static func layout(
+        _ source: String,
+        display: Bool = true,
+        measurer: any MathFontMeasurer,
+        limits: MathLimits = .default
+    ) -> MathScene? {
+        guard let expr = MathParser.parse(source, display: display, limits: limits) else { return nil }
+        return MathLayout(measurer: measurer).layout(expr)
     }
 
     public static func layout(
@@ -114,6 +143,7 @@ public struct MathLayout: Sendable {
         var width: Double
         var ascent: Double
         var descent: Double
+        var italicCorrection: Double = 0
         var items: [Placed]
 
         var height: Double { ascent + descent }
@@ -124,6 +154,7 @@ public struct MathLayout: Sendable {
     enum Placed: Sendable {
         case box(x: Double, dy: Double, LayoutBox)
         case run(MathScene.TextRun)
+        case glyph(MathScene.GlyphRun)
         case rule(MathScene.Rule)
         case polyline(MathScene.Polyline)
     }
@@ -139,7 +170,7 @@ public struct MathLayout: Sendable {
                     display: display
                 )
             case .text(let s):
-                let w = estimateWidth(s, fontSizeEm: scale)
+                let m = measurer.measureText(s, italic: false, bold: false, isTextFont: true)
                 let run = MathScene.TextRun(
                     x: 0,
                     baselineY: 0,
@@ -149,7 +180,12 @@ public struct MathLayout: Sendable {
                     bold: false,
                     isTextFont: true
                 )
-                return LayoutBox(width: w, ascent: scale * 0.72, descent: scale * 0.22, items: [.run(run)])
+                return LayoutBox(
+                    width: m.advanceEm * scale,
+                    ascent: m.ascentEm * scale,
+                    descent: m.descentEm * scale,
+                    items: [.run(run)]
+                )
             case .space(let kind):
                 return LayoutBox(width: max(0, kind.emWidth * scale), ascent: 0, descent: 0, items: [])
             case .row(let children):
@@ -199,25 +235,57 @@ public struct MathLayout: Sendable {
         display: Bool,
         isUnarySign: Bool = false
     ) -> LayoutBox {
-        let styled = MathSymbols.styledText(text, variant: variant)
+        // Large operators (∑, ∫, ∏, ...) in display mode use STIXTwoMath's OpenType `MathVariants`
+        // display-operator variant (exact WebKit `RenderMathMLOperator` behavior!).
+        if kind == .bigOperator, display,
+            let stretched = measurer.stretchVertical(
+                symbol: text,
+                targetHeightEm: metrics.displayOperatorMinHeight,
+                centerOnAxis: true
+            )
+        {
+            let placed = stretched.pieces.map { piece in
+                Placed.glyph(
+                    MathScene.GlyphRun(
+                        x: 0,
+                        baselineY: piece.baselineOffsetEm * scale,
+                        glyphID: piece.glyphID,
+                        fontSizeEm: scale
+                    )
+                )
+            }
+            let padR = 0.14 * scale
+            return LayoutBox(
+                width: stretched.widthEm * scale + padR,
+                ascent: stretched.ascentEm * scale,
+                descent: stretched.descentEm * scale,
+                italicCorrection: stretched.italicCorrectionEm * scale,
+                items: placed
+            )
+        }
+
+        // Apply Unicode Mathematical Italic directly for single-letter identifiers so STIXTwoMath
+        // renders authentic italic math glyphs (`x`, `a`, `b`, `c`, `f`, `n`) with real OpenType italic
+        // corrections, matching WebKit's `<mi>` mathematical italic transform!
+        let effectiveVariant: MathStyleVariant =
+            (kind == .identifier && variant == .normal && text.count == 1) ? .italic : variant
+        let styled = MathSymbols.styledText(text, variant: effectiveVariant)
         let bigScale = (kind == .bigOperator && display) ? scale * 1.45 : scale
-        let italic = kind == .identifier && variant == .normal && text.count == 1
-        let bold = variant == .bold || variant == .boldItalic
-        let w = estimateWidth(styled, fontSizeEm: bigScale)
-        let asc = bigScale * (kind == .bigOperator ? 0.85 : 0.72)
-        let desc = bigScale * (kind == .bigOperator ? 0.35 : 0.22)
+        let bold = effectiveVariant == .bold || effectiveVariant == .boldItalic
+        let isText = kind == .operatorName
+        let m = measurer.measureText(styled, italic: false, bold: bold, isTextFont: isText)
         let padL: Double =
             switch kind {
                 case .relation: 0.28 * scale
-                case .binary: isUnarySign ? 0 : 0.20 * scale
+                case .binary: isUnarySign ? 0 : 0.22 * scale
                 default: 0
             }
         let padR: Double =
             switch kind {
                 case .relation: 0.28 * scale
-                case .binary: isUnarySign ? 0.04 * scale : 0.20 * scale
-                case .punctuation: 0.16 * scale
-                case .operatorName, .bigOperator: 0.14 * scale
+                case .binary: isUnarySign ? 0.03 * scale : 0.22 * scale
+                case .punctuation: 0.18 * scale
+                case .operatorName, .bigOperator: 0.16 * scale
                 default: 0
             }
         let run = MathScene.TextRun(
@@ -225,11 +293,17 @@ public struct MathLayout: Sendable {
             baselineY: 0,
             text: styled,
             fontSizeEm: bigScale,
-            italic: italic,
+            italic: false,
             bold: bold,
-            isTextFont: kind == .operatorName
+            isTextFont: isText
         )
-        return LayoutBox(width: padL + w + padR, ascent: asc, descent: desc, items: [.run(run)])
+        return LayoutBox(
+            width: padL + m.advanceEm * bigScale + padR,
+            ascent: m.ascentEm * bigScale,
+            descent: m.descentEm * bigScale,
+            italicCorrection: m.italicCorrectionEm * bigScale,
+            items: [.run(run)]
+        )
     }
 
     private func buildRow(_ children: [MathNode], scale: Double, display: Bool, variant: MathStyleVariant) -> LayoutBox
@@ -265,106 +339,6 @@ public struct MathLayout: Sendable {
         return LayoutBox(width: x, ascent: asc, descent: desc, items: items)
     }
 
-    private func buildFraction(
-        num: MathNode,
-        den: MathNode,
-        hasRule: Bool,
-        scale: Double,
-        display: Bool,
-        variant: MathStyleVariant
-    ) -> LayoutBox {
-        let innerScale = display ? scale * 0.92 : scale * metrics.scriptPercentScaleDown
-        let top = build(num, scale: innerScale, display: false, variant: variant)
-        let bot = build(den, scale: innerScale, display: false, variant: variant)
-        let w = max(top.width, bot.width) + 0.20 * scale
-        let axis = metrics.axisHeight * scale
-        let ruleT = hasRule ? metrics.fractionRuleThickness * scale : 0
-        let numGap = max(metrics.fractionNumeratorGapMin * scale, 0.10 * scale)
-        let denGap = max(metrics.fractionDenominatorGapMin * scale, 0.10 * scale)
-        let numShift = max(
-            (display ? metrics.fractionNumeratorDisplayStyleShiftUp : metrics.fractionNumeratorShiftUp) * scale,
-            axis + ruleT / 2 + numGap + top.descent
-        )
-        let denShift = max(
-            (display ? metrics.fractionDenominatorDisplayStyleShiftDown : metrics.fractionDenominatorShiftDown) * scale,
-            (ruleT / 2 + denGap + bot.ascent) - axis
-        )
-        var items: [Placed] = [
-            .box(x: (w - top.width) / 2, dy: -numShift, top),
-            .box(x: (w - bot.width) / 2, dy: denShift, bot)
-        ]
-        if hasRule {
-            items.append(.rule(.init(x: 0.04 * scale, y: -axis - ruleT / 2, width: w - 0.08 * scale, height: ruleT)))
-        }
-        return LayoutBox(
-            width: w,
-            ascent: max(axis + ruleT / 2, numShift + top.ascent),
-            descent: max(0, denShift + bot.descent),
-            items: items
-        )
-    }
-
-    private func buildRoot(
-        index: MathNode?,
-        radicand: MathNode,
-        scale: Double,
-        display: Bool,
-        variant: MathStyleVariant
-    ) -> LayoutBox {
-        let inner = build(radicand, scale: scale, display: display, variant: variant)
-        let ruleT = metrics.radicalRuleThickness * scale
-        let vGap = (display ? metrics.radicalDisplayStyleVerticalGap : metrics.radicalVerticalGap) * scale
-        let topY = -(inner.ascent + vGap + ruleT / 2)
-        let botY = inner.descent + 0.04 * scale
-        let hookW = 0.55 * scale
-        var idxOffsetX = 0.0
-        var items: [Placed] = []
-        var asc = inner.ascent + vGap + ruleT
-        if let index {
-            let idxBox = build(
-                index,
-                scale: scale * metrics.scriptScriptPercentScaleDown,
-                display: false,
-                variant: variant
-            )
-            idxOffsetX = max(0, idxBox.width - hookW * 0.45)
-            let idxDy = -(inner.ascent * 0.55 + idxBox.descent)
-            items.append(.box(x: 0, dy: idxDy, idxBox))
-            asc = max(asc, -idxDy + idxBox.ascent)
-        }
-        let x0 = idxOffsetX
-        let xBody = x0 + hookW
-        let endX = xBody + inner.width + 0.08 * scale
-        let poly = MathScene.Polyline(
-            points: [
-                .init(x: x0 + 0.02 * scale, y: -0.15 * scale),
-                .init(x: x0 + hookW * 0.30, y: -0.22 * scale),
-                .init(x: x0 + hookW * 0.58, y: botY),
-                .init(x: xBody - 0.04 * scale, y: topY),
-                .init(x: endX, y: topY)
-            ],
-            lineWidthEm: ruleT
-        )
-        items.append(.polyline(poly))
-        items.append(.box(x: xBody, dy: 0, inner))
-        return LayoutBox(width: endX + 0.04 * scale, ascent: asc, descent: botY, items: items)
-    }
-
-    func estimateWidth(_ text: String, fontSizeEm: Double) -> Double {
-        var total = 0.0
-        for scalar in text.unicodeScalars {
-            let factor: Double =
-                switch scalar {
-                    case " ", ".", ",", ":", ";", "!", "|", "i", "l", "j", "I", "t", "f", "(", ")", "[", "]": 0.34
-                    case "m", "w", "M", "W", "\u{2211}", "\u{220F}", "\u{221E}": 0.82
-                    case "0" ... "9": 0.54
-                    default: scalar.value > 0x2000 ? 0.68 : 0.56
-                }
-            total += factor
-        }
-        return total * fontSizeEm
-    }
-
     private func flatten(_ box: LayoutBox, originX: Double, baselineY: Double, into scene: inout MathScene) {
         for item in box.items {
             switch item {
@@ -380,6 +354,15 @@ public struct MathLayout: Sendable {
                             italic: r.italic,
                             bold: r.bold,
                             isTextFont: r.isTextFont
+                        )
+                    )
+                case .glyph(let g):
+                    scene.glyphs.append(
+                        MathScene.GlyphRun(
+                            x: originX + g.x,
+                            baselineY: baselineY + g.baselineY,
+                            glyphID: g.glyphID,
+                            fontSizeEm: g.fontSizeEm
                         )
                     )
                 case .rule(let r):
