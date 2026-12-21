@@ -57,7 +57,7 @@ struct NativeBuilder {
     private var leafPayload = 0
     var code: CodeState?
     var table: TableState?
-    private var cell: NativeInline?
+    var cell: NativeInline?
     private var inNotes = false
     /// Open `<details>` containers collecting child rows.
     var detailsStack: [DetailsState] = []
@@ -168,22 +168,8 @@ struct NativeBuilder {
                     finished,
                     style: node.kind == .heading ? .heading(Swift.min(6, Swift.max(1, node.payload))) : .body
                 )
-            case .tableCell:
-                if let finished = cell, var state = table {
-                    if state.isHeader {
-                        state.header.append(finished.string)
-                    } else {
-                        state.current.append(finished.string)
-                    }
-                    table = state
-                }
-                cell = nil
-            case .tableRow:
-                if var state = table {
-                    if !state.isHeader { state.rows.append(state.current) }
-                    state.current = []
-                    table = state
-                }
+            case .tableCell: finishTableCell()
+            case .tableRow: finishTableRow()
             case .table: exitTable()
             case .codeBlock, .htmlBlock, .frontMatter: exitLines(node.kind)
             case .blockQuote, .list: closeContainer()

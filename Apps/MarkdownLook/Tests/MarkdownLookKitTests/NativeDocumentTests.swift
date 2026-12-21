@@ -135,7 +135,7 @@ struct NativeDocumentTests {
         )
     }
 
-    @Test func `a table renders checkbox lists and preserves pipes inside backtick code spans`() {
+    @Test func `a table renders checkbox lists and preserves pipes inside backtick code spans`() throws {
         let md = """
             | Expr | Checklist |
             | --- | --- |
@@ -151,6 +151,19 @@ struct NativeDocumentTests {
         #expect(String(table.rows[0][1].characters) == "\u{2611} Done\n\u{2610} Pending")
         #expect(String(table.rows[1][0].characters) == "x | y")
         #expect(String(table.rows[1][1].characters) == "\u{2610} Item")
+
+        // Structured table task lines carry real toggleable source offsets for NativeCheckbox.
+        let r0c1 = try #require(table.cellLines[0][1])
+        #expect(r0c1.count == 2)
+        #expect(r0c1[0].task?.done == true && String(r0c1[0].text.characters) == "Done")
+        #expect(r0c1[1].task?.done == false && String(r0c1[1].text.characters) == "Pending")
+        let bytes = Array(md.utf8)
+        let off0 = try #require(r0c1[0].task?.offset)
+        let toggle0 = try #require(NativeMarker.toggle(in: bytes, at: off0))
+        #expect(toggle0.1 == "[ ]")
+        let off1 = try #require(r0c1[1].task?.offset)
+        let toggle1 = try #require(NativeMarker.toggle(in: bytes, at: off1))
+        #expect(toggle1.1 == "[x]")
     }
 
     @Test func `display math blocks and inline LaTeX math render natively and to MathML Core`() throws {

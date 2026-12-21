@@ -101,11 +101,18 @@ struct NativeTableView: View {
             available: room,
             fillsOffer: fillsOffer
         ) {
-            ForEach(table.header.indices, id: \.self) { cell(table.header[$0], column: $0, header: true, last: false) }
+            ForEach(table.header.indices, id: \.self) {
+                cell(table.header[$0], lines: nil, column: $0, header: true, last: false)
+            }
             ForEach(table.rows.indices, id: \.self) { index in
                 ForEach(0 ..< shape.columns, id: \.self) { column in
+                    let structured: [NativeTableCellLine]? =
+                        index < table.cellLines.count && column < table.cellLines[index].count
+                        ? table.cellLines[index][column]
+                        : nil
                     cell(
                         column < table.rows[index].count ? table.rows[index][column] : AttributedString(),
+                        lines: structured,
                         column: column,
                         header: false,
                         last: index == table.rows.count - 1
@@ -115,12 +122,82 @@ struct NativeTableView: View {
         }
     }
 
-    private func cell(_ text: AttributedString, column: Int, header: Bool, last: Bool) -> some View {
+    private func cell(
+        _ text: AttributedString,
+        lines: [NativeTableCellLine]?,
+        column: Int,
+        header: Bool,
+        last: Bool
+    ) -> some View {
         let alignment = column < table.alignments.count ? table.alignments[column] : .leading
         let own = size * 0.96 * (header ? 0.92 : 1)
         let columns = table.header.count
         let side = own * 1.4
-        return PageText(
+        let hAlign: HorizontalAlignment =
+            alignment == .center ? .center : (alignment == .trailing ? .trailing : .leading)
+        return cellContent(text: text, lines: lines, own: own, header: header, alignment: alignment, hAlign: hAlign)
+            .padding(.vertical, own * 0.6)
+            .padding(.leading, column == 0 ? (edge ? side : 0) : side)
+            .padding(.trailing, column == columns - 1 ? (edge ? side : 0) : side)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: frameAlignment(alignment, top: true))
+            .layoutValue(
+                key: UnbreakableWidth.self,
+                value: NativeTableShape.unbreakable(
+                    text,
+                    size: own,
+                    codeScale: header ? 0.9 : 0.88,
+                    weight: header ? .medium : .regular,
+                    fonts: fonts
+                ) + (column == 0 ? (edge ? side : 0) : side) + (column == columns - 1 ? (edge ? side : 0) : side)
+            )
+            .overlay(alignment: .bottom) {
+                // With an outline the last row's rule would lie on the outline's bottom edge, so the page leaves it out.
+                if settings.rowLines, !(last && edge) {
+                    Capsule().fill(header ? NativeTheme.mark : NativeTheme.rule).frame(height: 1.5)
+                }
+            }
+            .overlay(alignment: .leading) {
+                if settings.columnLines, column > 0 { Capsule().fill(NativeTheme.rule).frame(width: 1.5) }
+            }
+    }
+
+    @ViewBuilder
+    private func cellContent(
+        text: AttributedString,
+        lines: [NativeTableCellLine]?,
+        own: CGFloat,
+        header: Bool,
+        alignment: NativeTable.Alignment,
+        hAlign: HorizontalAlignment
+    ) -> some View {
+        if let lines, !header {
+            VStack(alignment: hAlign, spacing: own * 0.25) {
+                ForEach(lines.indices, id: \.self) { idx in
+                    let line = lines[idx]
+                    if let task = line.task {
+                        HStack(alignment: .firstTextBaseline, spacing: own * 0.42) {
+                            NativeCheckbox(done: task.done, offset: task.offset, size: own)
+                            if !line.text.characters.isEmpty {
+                                cellText(line.text, own: own, header: false, alignment: alignment)
+                            }
+                        }
+                    } else {
+                        cellText(line.text, own: own, header: false, alignment: alignment)
+                    }
+                }
+            }
+        } else {
+            cellText(text, own: own, header: header, alignment: alignment)
+        }
+    }
+
+    private func cellText(
+        _ text: AttributedString,
+        own: CGFloat,
+        header: Bool,
+        alignment: NativeTable.Alignment
+    ) -> some View {
+        PageText(
             string: text,
             size: own,
             weight: header ? .medium : .regular,
@@ -130,29 +207,6 @@ struct NativeTableView: View {
             digits: true
         )
         .multilineTextAlignment(alignment == .center ? .center : (alignment == .trailing ? .trailing : .leading))
-        .padding(.vertical, own * 0.6)
-        .padding(.leading, column == 0 ? (edge ? side : 0) : side)
-        .padding(.trailing, column == columns - 1 ? (edge ? side : 0) : side)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: frameAlignment(alignment, top: true))
-        .layoutValue(
-            key: UnbreakableWidth.self,
-            value: NativeTableShape.unbreakable(
-                text,
-                size: own,
-                codeScale: header ? 0.9 : 0.88,
-                weight: header ? .medium : .regular,
-                fonts: fonts
-            ) + (column == 0 ? (edge ? side : 0) : side) + (column == columns - 1 ? (edge ? side : 0) : side)
-        )
-        .overlay(alignment: .bottom) {
-            // With an outline the last row's rule would lie on the outline's bottom edge, so the page leaves it out.
-            if settings.rowLines, !(last && edge) {
-                Capsule().fill(header ? NativeTheme.mark : NativeTheme.rule).frame(height: 1.5)
-            }
-        }
-        .overlay(alignment: .leading) {
-            if settings.columnLines, column > 0 { Capsule().fill(NativeTheme.rule).frame(width: 1.5) }
-        }
     }
 
     private func frameAlignment(_ alignment: NativeTable.Alignment, top: Bool) -> Alignment {

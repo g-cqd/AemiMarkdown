@@ -125,6 +125,30 @@ public struct NativeCode: Sendable {
     public var isHTML: Bool
 }
 
+/// One line inside a table cell: either a task item (drawn with the same real interactive ``NativeCheckbox``
+/// used in task lists) or an ordinary text line.
+@available(macOS 26.0, *)
+public struct NativeTableCellLine: Sendable, Equatable {
+    public struct Task: Sendable, Equatable {
+        public let done: Bool
+        /// Byte offset of the `[` in the Markdown source (for ``NativeMarker/toggle(in:at:)``).
+        public let offset: Int
+
+        public init(done: Bool, offset: Int) {
+            self.done = done
+            self.offset = offset
+        }
+    }
+
+    public var task: Task?
+    public var text: AttributedString
+
+    public init(task: Task? = nil, text: AttributedString) {
+        self.task = task
+        self.text = text
+    }
+}
+
 @available(macOS 26.0, *)
 public struct NativeTable: Sendable {
     public enum Alignment: Sendable, Equatable { case leading, center, trailing }
@@ -132,6 +156,21 @@ public struct NativeTable: Sendable {
     public var alignments: [Alignment]
     public var header: [AttributedString]
     public var rows: [[AttributedString]]
+    /// Structured per-cell lines when a body cell contains one or more interactive task checkboxes.
+    /// Indexed `[rowIndex][columnIndex]`; `nil` for ordinary cells without task markers.
+    public var cellLines: [[[NativeTableCellLine]?]]
+
+    public init(
+        alignments: [Alignment],
+        header: [AttributedString],
+        rows: [[AttributedString]],
+        cellLines: [[[NativeTableCellLine]?]] = []
+    ) {
+        self.alignments = alignments
+        self.header = header
+        self.rows = rows
+        self.cellLines = cellLines
+    }
 }
 
 @available(macOS 26.0, *)

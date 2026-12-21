@@ -106,10 +106,45 @@ extension NativeBuilder {
         emit(.frontMatter(panel), kind: .box)
     }
 
+    mutating func finishTableCell() {
+        if let finished = cell, var state = table {
+            if state.isHeader {
+                state.header.append(finished.string)
+            } else {
+                state.current.append(finished.string)
+                state.currentLines.append(finished.structuredTableLines)
+            }
+            table = state
+        }
+        cell = nil
+    }
+
+    mutating func finishTableRow() {
+        if var state = table {
+            if !state.isHeader {
+                state.rows.append(state.current)
+                state.cellLines.append(state.currentLines)
+            }
+            state.current = []
+            state.currentLines = []
+            table = state
+        }
+    }
+
     mutating func exitTable() {
         guard let state = table else { return }
         table = nil
-        emit(.table(NativeTable(alignments: state.alignments, header: state.header, rows: state.rows)), kind: .box)
+        emit(
+            .table(
+                NativeTable(
+                    alignments: state.alignments,
+                    header: state.header,
+                    rows: state.rows,
+                    cellLines: state.cellLines
+                )
+            ),
+            kind: .box
+        )
     }
 }
 
@@ -154,7 +189,9 @@ extension NativeBuilder {
         var alignments: [NativeTable.Alignment] = []
         var header: [AttributedString] = []
         var rows: [[AttributedString]] = []
+        var cellLines: [[[NativeTableCellLine]?]] = []
         var current: [AttributedString] = []
+        var currentLines: [[NativeTableCellLine]?] = []
         var isHeader = false
     }
 }

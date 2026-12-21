@@ -46,6 +46,57 @@ struct NativeInline {
         return only
     }
 
+    /// Structured task lines recorded inside a table cell (when `.taskMarker` leaves appear).
+    private var tableTasks: [(lineIndex: Int, done: Bool, offset: Int)] = []
+    private var tableLineIndex = 0
+    /// Structured per-line task representation for table cells containing one or more checkboxes.
+    var structuredTableLines: [NativeTableCellLine]? {
+        guard !tableTasks.isEmpty else { return nil }
+        let taskByLine = Dictionary(
+            tableTasks.map { ($0.lineIndex, NativeTableCellLine.Task(done: $0.done, offset: $0.offset)) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        var lines: [AttributedString] = []
+        var current = AttributedString()
+        for run in string.runs {
+            let slice = string[run.range]
+            let text = String(slice.characters)
+            if !text.contains("\n") {
+                current.append(AttributedString(slice))
+                continue
+            }
+            let parts = text.split(separator: "\n", omittingEmptySubsequences: false)
+            for (idx, part) in parts.enumerated() {
+                if idx > 0 {
+                    lines.append(current)
+                    current = AttributedString()
+                }
+                if !part.isEmpty {
+                    var piece = AttributedString(String(part))
+                    piece.mergeAttributes(run.attributes)
+                    current.append(piece)
+                }
+            }
+        }
+        lines.append(current)
+        return lines.enumerated()
+            .map { idx, line in
+                let task = taskByLine[idx]
+                var cleaned = line
+                if task != nil {
+                    // Drop the fallback Unicode glyph + space emitted for plain-string consumers (`NativeTable.rows`).
+                    let chars = cleaned.characters
+                    if let first = chars.first, first == "\u{2611}" || first == "\u{2610}" {
+                        var start = chars.index(after: chars.startIndex)
+                        if start < chars.endIndex, chars[start] == " " {
+                            start = chars.index(after: start)
+                        }
+                        cleaned = AttributedString(cleaned[start...])
+                    }
+                }
+                return NativeTableCellLine(task: task, text: cleaned)
+            }
+    }
     /// The display-math TeX source when this paragraph is solely a single `$$…$$` expression.
     var soleDisplayMath: String? {
         guard mathSpanCount == 1, !hasWords, images.isEmpty, let tex = soleDisplayMathSource else { return nil }
@@ -155,6 +206,7 @@ struct NativeInline {
                 switch SafeHTML.inlineTag(document.source[node.range]) {
                     case .lineBreak:
                         append("\n")
+                        tableLineIndex += 1
                         trimAfterBreak = true
                     case .comment:
                         // Hidden, it leaves the spaces at its sides as one, as a page collapses them.
@@ -175,21 +227,9 @@ struct NativeInline {
             case .hardBreak:
                 trimAfterBreak = false
                 append("\n")
+                tableLineIndex += 1
             case .taskMarker:
-                trimAfterBreak = false
-                hasWords = true
-                let checked = node.payload == 1
-                var run = AttributedString(checked ? "\u{2611}" : "\u{2610}")
-                run.foregroundColor = checked ? Color.accentColor : NativeTheme.secondary
-                string.append(run)
-                // Add a separating space unless this marker ends the cell/line.
-                let nextIndex = node.range.upperBound
-                if nextIndex < document.source.count {
-                    let rest = document.source[nextIndex]
-                    if rest != 0x0A, rest != 0x0D, rest != UInt8(ascii: "|") {
-                        string.append(AttributedString(" "))
-                    }
-                }
+                appendTaskMarker(node, in: document)
             case .footnoteReference:
                 trimAfterBreak = false
                 let label = text(node.range)
@@ -219,6 +259,23 @@ struct NativeInline {
         // A page breaks a line at a space, not inside an address; the text engine also breaks after a slash, which a word joiner prevents.
         append(shown.replacing("/", with: "/\u{2060}"))
         link = previous
+    }
+
+    private mutating func appendTaskMarker(_ node: MarkdownNode, in document: MarkdownDocument) {
+        trimAfterBreak = false
+        hasWords = true
+        let checked = node.payload == 1
+        tableTasks.append((lineIndex: tableLineIndex, done: checked, offset: node.range.lowerBound))
+        var run = AttributedString(checked ? "\u{2611}" : "\u{2610}")
+        run.foregroundColor = checked ? Color.accentColor : NativeTheme.secondary
+        string.append(run)
+        let nextIndex = node.range.upperBound
+        if nextIndex < document.source.count {
+            let rest = document.source[nextIndex]
+            if rest != 0x0A, rest != 0x0D, rest != UInt8(ascii: "|") {
+                string.append(AttributedString(" "))
+            }
+        }
     }
 
     private mutating func append(_ text: String, smartly: Bool = false) {
