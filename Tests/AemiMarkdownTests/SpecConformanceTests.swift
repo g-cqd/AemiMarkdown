@@ -1,5 +1,5 @@
+import AemiKernel
 import Foundation
-import Synchronization
 import Testing
 
 @testable import AemiMarkdown
@@ -52,7 +52,7 @@ struct SpecConformanceTests {
         )
     }
 
-    private static let proposalLock = Mutex(())
+    private static let proposalLock = Lock(())
     /// Appends `line` to a file named by the environment: the ratchet proposal for `Scripts/update-ratchet.sh`, or a report of failures.
     private static func record(_ line: String, in path: String) throws {
         try proposalLock.withLock { _ in

@@ -1,8 +1,8 @@
+internal import AemiKernel
 internal import AppKit
 internal import Foundation
 internal import Observation
 internal import SwiftUI
-internal import Synchronization
 
 /// A place in the document: a row, and in a text row the UTF-16 offset in the text as written; in any other row 0 (before it) or 1 (after it).
 @available(macOS 26.0, *)
@@ -72,7 +72,7 @@ struct TextGeometry: Sendable {
 /// What the renderers write and the selection reads: the geometry of each text row. Drawing may happen off the main thread, hence the lock.
 @available(macOS 26.0, *)
 final class GeometryStore: Sendable {
-    private let rows = Mutex<[Int: TextGeometry]>([:])
+    private let rows = Lock<[Int: TextGeometry]>([:])
 
     func set(_ geometry: TextGeometry, row: Int) {
         rows.withLock { $0[row] = geometry }
