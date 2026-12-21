@@ -16,7 +16,33 @@ struct TableCellSplitTests {
         if index < upper, row[index] == UInt8(ascii: "|") { index += 1 }
         while index < upper {
             var scan = index
-            while scan < upper, row[scan] != UInt8(ascii: "|") { scan += row[scan] == UInt8(ascii: "\\") ? 2 : 1 }
+            while scan < upper, row[scan] != UInt8(ascii: "|") {
+                if row[scan] == UInt8(ascii: "\\") {
+                    scan += 2
+                } else if row[scan] == UInt8(ascii: "`") {
+                    var runEnd = scan
+                    while runEnd < upper, row[runEnd] == UInt8(ascii: "`") { runEnd += 1 }
+                    let ticks = runEnd - scan
+                    var probe = runEnd
+                    var closed: Int?
+                    while probe < upper {
+                        if row[probe] == UInt8(ascii: "`") {
+                            var closeEnd = probe
+                            while closeEnd < upper, row[closeEnd] == UInt8(ascii: "`") { closeEnd += 1 }
+                            if closeEnd - probe == ticks {
+                                closed = closeEnd
+                                break
+                            }
+                            probe = closeEnd
+                        } else {
+                            probe += 1
+                        }
+                    }
+                    scan = closed ?? runEnd
+                } else {
+                    scan += 1
+                }
+            }
             scan = Swift.min(scan, upper)
             var start = index
             var end = scan
@@ -71,5 +97,35 @@ struct TableCellSplitTests {
                 "\(String(decoding: row, as: UTF8.self).debugDescription)"
             )
         }
+    }
+
+    @Test func `pipes inside balanced backtick code spans do not split table cells`() {
+        func cellStrings(_ row: String) -> [String] {
+            let bytes = Array(row.utf8)
+            return cells(bytes).map { String(decoding: bytes[$0], as: UTF8.self) }
+        }
+        #expect(cellStrings("| `a | b` | notes |") == ["`a | b`", "notes"])
+        #expect(cellStrings("| ``a | `b` | c`` | notes |") == ["``a | `b` | c``", "notes"])
+        #expect(cellStrings("| `a | b` and `c | d` | ok |") == ["`a | b` and `c | d`", "ok"])
+        // Unclosed backticks stay literal text and do not swallow a subsequent cell separator.
+        #expect(cellStrings("| `unclosed | splits |") == ["`unclosed", "splits"])
+        // Escaped backticks outside a code span do not open one.
+        #expect(cellStrings(#"| \`a | b` |"#) == [#"\`a"#, "b`"])
+
+        // Exhaustive oracle proof with backticks in the alphabet (all combinations up to 7 bytes).
+        let alphabet: [UInt8] = Array("|\\`a".utf8)
+        var row: [UInt8] = []
+        func visit(_ length: Int) {
+            if row.count == length {
+                #expect(cells(row) == reference(row), "\(String(decoding: row, as: UTF8.self).debugDescription)")
+                return
+            }
+            for byte in alphabet {
+                row.append(byte)
+                visit(length)
+                row.removeLast()
+            }
+        }
+        for length in 0 ... 7 { visit(length) }
     }
 }

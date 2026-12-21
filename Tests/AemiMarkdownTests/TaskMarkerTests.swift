@@ -42,4 +42,24 @@ struct TaskMarkerTests {
         #expect(markers.map { String(decoding: bytes[$0.0], as: UTF8.self) } == ["[ ]", "[x]", "[X]"])
         #expect(markers.map(\.1) == [0, 1, 1])
     }
+
+    @Test func `checkbox markers and bullet-prefixed checkbox lists parse inside table cells`() {
+        let source = """
+            | Status | Tasks |
+            | --- | --- |
+            | [x] | [ ] Write tests<br>[x] Run CI |
+            | [ ] | - [x] First<br>- [ ] Second |
+            """
+        let document = MarkdownParser.parse(Array(source.utf8), extensions: .gfm)
+        var markers: [(String, Int)] = []
+        let bytes = Array(source.utf8)
+        for case .leaf(let node) in document.events where node.kind == .taskMarker {
+            markers.append((String(decoding: bytes[node.range], as: UTF8.self), node.payload))
+        }
+        #expect(markers.map(\.0) == ["[x]", "[ ]", "[x]", "[ ]", "[x]", "[ ]"])
+        #expect(markers.map(\.1) == [1, 0, 1, 0, 1, 0])
+        let html = SpecHTMLRenderer.html(of: document)
+        #expect(html.contains("<input type=\"checkbox\" checked=\"\" disabled=\"\" />"))
+        #expect(html.contains("<input type=\"checkbox\" disabled=\"\" />"))
+    }
 }

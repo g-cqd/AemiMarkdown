@@ -36,8 +36,8 @@ enum ByteScan {
         return set
     }
 
-    /// A pipe and a backslash: what ends a table cell, or hides the pipe that would.
-    static let cellStops: AemiKernels.ByteSet = nibbleSet(Array("|\\".utf8), "cell stops")
+    /// A pipe, a backslash, or a backtick: what ends a table cell, hides a pipe, or opens a code span that shields pipes.
+    static let cellStops: AemiKernels.ByteSet = nibbleSet(Array("|\\`".utf8), "cell stops")
 
     /// The bytes that start something in a leaf block: a line ending, a backslash, a backtick, `*`, `_`, `~`, `[`, `]`, `!`, `<` and `&`. Six rows of nibbles, so the tables hold it exactly.
     static let inlineSpecials: AemiKernels.ByteSet = nibbleSet(Array("\n\\`*_~[]!<&$".utf8), "inline specials")

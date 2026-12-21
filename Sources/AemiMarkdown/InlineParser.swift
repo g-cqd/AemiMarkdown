@@ -46,6 +46,7 @@ struct InlineParser {
     var singleDollarExhausted = false
     var doubleDollarExhausted = false
     var source: ContiguousArray<UInt8> = []
+    var isInTableCell = false
     /// Scratch indices of the `|` whose backslash was left out of the text (a table cell: `\|` is a pipe even in a code span), ascending.
     var droppedBackslashes: ContiguousArray<Int> = []
     /// The lines of a code span's content, reused from one span to the next.
@@ -78,6 +79,7 @@ struct InlineParser {
         resolutionStamp = 0
         self.limits = limits
         self.extensions = extensions
+        isInTableCell = isTableCell
         tree.reset()
         lastWord = PathWord()
         text.removeAll(keepingCapacity: true)
@@ -118,7 +120,11 @@ struct InlineParser {
             diagnostics.insert(.leafSizeLimit)
             appendPlainLines()
         } else {
-            if isTaskCandidate { readTaskMarker() }
+            if isTaskCandidate {
+                readTaskMarker()
+            } else if isTableCell, extensions.contains(.taskLists) {
+                readTableTaskMarker()
+            }
             while position < text.count { parseInline() }
             processEmphasis(bottom: -1)
         }
@@ -265,6 +271,40 @@ struct InlineParser {
         // Its three bytes in the source: what a view that checks it off rewrites.
         tree.append(InlineNode(kind: .taskMarker, payload: state == 0x20 ? 0 : 1, start: sourceOffset(0), length: 3))
         position = 3
+        while position < text.count, text[position] == 0x20 || text[position] == 0x09 { position += 1 }
+    }
+
+    /// A task list marker inside a table cell: `[ ]`, `[x]`, or `[X]` (optionally preceded by a `-`, `*`, or `+` bullet)
+    /// at the start of the cell or immediately after an inline `<br>` break, followed by whitespace, end-of-cell, or `<br>`.
+    mutating func readTableTaskMarker() {
+        var scan = position
+        while scan < text.count, text[scan] == 0x20 || text[scan] == 0x09 { scan += 1 }
+        // Optional Markdown list bullet (`- `, `* `, `+ `) before the checkbox inside a table cell.
+        if scan + 1 < text.count,
+            text[scan] == UInt8(ascii: "-") || text[scan] == UInt8(ascii: "*") || text[scan] == UInt8(ascii: "+"),
+            text[scan + 1] == 0x20 || text[scan + 1] == 0x09
+        {
+            scan += 1
+            while scan < text.count, text[scan] == 0x20 || text[scan] == 0x09 { scan += 1 }
+        }
+        guard scan + 2 < text.count, text[scan] == UInt8(ascii: "["), text[scan + 2] == UInt8(ascii: "]") else {
+            return
+        }
+        let state = text[scan + 1]
+        guard state == 0x20 || state == UInt8(ascii: "x") || state == UInt8(ascii: "X") else { return }
+        let afterIndex = scan + 3
+        let boundaryOK: Bool
+        if afterIndex == text.count {
+            boundaryOK = true
+        } else {
+            let after = text[afterIndex]
+            boundaryOK = after == 0x20 || after == 0x09 || after == UInt8(ascii: "<")
+        }
+        guard boundaryOK else { return }
+        tree.append(
+            InlineNode(kind: .taskMarker, payload: state == 0x20 ? 0 : 1, start: sourceOffset(scan), length: 3)
+        )
+        position = afterIndex
         while position < text.count, text[position] == 0x20 || text[position] == 0x09 { position += 1 }
     }
 

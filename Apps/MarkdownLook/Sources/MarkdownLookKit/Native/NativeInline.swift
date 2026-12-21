@@ -133,6 +133,21 @@ struct NativeInline {
             case .hardBreak:
                 trimAfterBreak = false
                 append("\n")
+            case .taskMarker:
+                trimAfterBreak = false
+                hasWords = true
+                let checked = node.payload == 1
+                var run = AttributedString(checked ? "\u{2611}" : "\u{2610}")
+                run.foregroundColor = checked ? Color.accentColor : NativeTheme.secondary
+                string.append(run)
+                // Add a separating space unless this marker ends the cell/line.
+                let nextIndex = node.range.upperBound
+                if nextIndex < document.source.count {
+                    let rest = document.source[nextIndex]
+                    if rest != 0x0A, rest != 0x0D, rest != UInt8(ascii: "|") {
+                        string.append(AttributedString(" "))
+                    }
+                }
             case .footnoteReference:
                 trimAfterBreak = false
                 let label = text(node.range)

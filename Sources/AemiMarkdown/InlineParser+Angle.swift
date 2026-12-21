@@ -9,6 +9,9 @@ extension InlineParser {
         } else if let end = Self.rawHTMLEnd(text, at: start) {
             appendPieces(.htmlInline, from: start, to: end)
             position = end
+            if isInTableCell, extensions.contains(.taskLists), Self.isHTMLBreak(text, from: start, to: end) {
+                readTableTaskMarker()
+            }
         } else {
             appendText(start, start + 1)
             position += 1
@@ -24,6 +27,18 @@ extension InlineParser {
             lineStart = index + 1
         }
         tree.append(InlineNode(kind: kind, start: sourceOffset(lineStart), length: to - lineStart))
+    }
+
+    /// Whether `text[from ..< to]` is a `<br>`, `<br/>`, or `<br />` HTML line-break tag (case-insensitive).
+    static func isHTMLBreak(_ text: ContiguousArray<UInt8>, from: Int, to: Int) -> Bool {
+        guard to - from >= 4, text[from] == UInt8(ascii: "<"), text[to - 1] == UInt8(ascii: ">") else { return false }
+        let b1 = text[from + 1] | 0x20
+        let b2 = text[from + 2] | 0x20
+        guard b1 == UInt8(ascii: "b"), b2 == UInt8(ascii: "r") else { return false }
+        var i = from + 3
+        while i < to - 1, text[i] == 0x20 || text[i] == 0x09 { i += 1 }
+        if i < to - 1, text[i] == UInt8(ascii: "/") { i += 1 }
+        return i == to - 1
     }
 
     /// The index after an autolink that starts at `index` (`<`), and its kind: 0 for a URI, 1 for an email address.

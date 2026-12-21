@@ -12,7 +12,7 @@ extension MarkdownParser {
         }
     }
 
-    /// Splits `source[range]` into trimmed cells in `state.cells`: a leading and a trailing pipe are optional, and `\|` does not divide.
+    /// Splits `source[range]` into trimmed cells in `state.cells`: a leading and a trailing pipe are optional, `\|` does not divide, and pipes inside balanced backtick code spans do not divide.
     mutating func splitCells(_ range: Range<Int>) {
         state.cells.removeAll(keepingCapacity: true)
         var index = range.lowerBound
@@ -24,8 +24,19 @@ extension MarkdownParser {
             var scan = index
             while true {
                 scan = ByteScan.firstIndex(inSet: ByteScan.cellStops, in: source, from: scan, before: upper)
-                guard scan < upper, source[scan] == UInt8(ascii: "\\") else { break }
-                scan += 2
+                guard scan < upper else { break }
+                let byte = source[scan]
+                if byte == UInt8(ascii: "\\") {
+                    scan += 2
+                } else if byte == UInt8(ascii: "`") {
+                    // Balanced backtick code spans shield unescaped pipes from acting as cell separators.
+                    var runEnd = scan
+                    while runEnd < upper, source[runEnd] == UInt8(ascii: "`") { runEnd += 1 }
+                    let ticks = runEnd - scan
+                    scan = closingBacktickEnd(length: ticks, from: runEnd, before: upper) ?? runEnd
+                } else {
+                    break
+                }
             }
             scan = Swift.min(scan, upper)
             var cellStart = index
@@ -35,6 +46,22 @@ extension MarkdownParser {
             state.cells.append(cellStart ..< cellEnd)
             index = scan + 1
         }
+    }
+
+    /// Scans `source[from ..< upper]` for a closing backtick run of exact length `length`, returning the index immediately after it (or `nil` if unclosed).
+    private func closingBacktickEnd(length: Int, from start: Int, before upper: Int) -> Int? {
+        var i = start
+        while i < upper {
+            if source[i] == UInt8(ascii: "`") {
+                var runEnd = i
+                while runEnd < upper, source[runEnd] == UInt8(ascii: "`") { runEnd += 1 }
+                if runEnd - i == length { return runEnd }
+                i = runEnd
+            } else {
+                i += 1
+            }
+        }
+        return nil
     }
 
     /// The alignments in a delimiter row, two bits a column (1 left, 2 center, 3 right), and the number of columns; nil if the line is not one.

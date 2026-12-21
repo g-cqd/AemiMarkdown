@@ -134,6 +134,24 @@ struct NativeDocumentTests {
         )
     }
 
+    @Test func `a table renders checkbox lists and preserves pipes inside backtick code spans`() {
+        let md = """
+            | Expr | Checklist |
+            | --- | --- |
+            | `a | b` | [x] Done<br>[ ] Pending |
+            | ``x | y`` | - [ ] Item |
+            """
+        guard case .table(let table) = rows(md)[0].content else {
+            Issue.record("not a table")
+            return
+        }
+        #expect(table.rows.count == 2)
+        #expect(String(table.rows[0][0].characters) == "a | b")
+        #expect(String(table.rows[0][1].characters) == "\u{2611} Done\n\u{2610} Pending")
+        #expect(String(table.rows[1][0].characters) == "x | y")
+        #expect(String(table.rows[1][1].characters) == "\u{2610} Item")
+    }
+
     @Test
     func
         `a table is sized as the page sizes it: short columns on a line, long ones to wrap, a wide one beside the text`()
