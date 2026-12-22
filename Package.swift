@@ -18,15 +18,15 @@ let aemiDependency: Package.Dependency = .package(
 )
 let htmlDependency: Package.Dependency = .package(
     url: "https://github.com/g-cqd/AemiHTML.git",
-    from: "0.1.5"
+    from: "0.1.6"
 )
 let hmmmlDependency: Package.Dependency = .package(
     url: "https://github.com/g-cqd/AemiHMMML.git",
-    from: "0.1.5"
+    from: "0.1.6"
 )
 let regexDependency: Package.Dependency = .package(
     url: "https://github.com/g-cqd/AemiRegex.git",
-    from: "0.1.2"
+    from: "0.1.3"
 )
 let contractsDependency: Package.Dependency = .package(
     url: "https://github.com/g-cqd/Contracts.git",

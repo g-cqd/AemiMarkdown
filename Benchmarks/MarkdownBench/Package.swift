@@ -8,7 +8,7 @@ let package = Package(
     platforms: [.macOS(.v15)],
     dependencies: [
         .package(path: "../.."),
-        .package(url: "https://github.com/g-cqd/Aemi.git", from: "0.1.13")
+        .package(url: "https://github.com/g-cqd/Aemi.git", from: "0.1.14")
     ],
     targets: [
         .executableTarget(
