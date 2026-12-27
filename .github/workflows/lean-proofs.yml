@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   formal:
-    uses: g-cqd/swift-ci/.github/workflows/formal-proofs.yml@0d3f90bee4aa720cd04ca7350bfbc79d703e4f81 # v0.3.4
+    uses: g-cqd/swift-ci/.github/workflows/formal-proofs.yml@841575d0ad11004f226a3b5aedbb1481d0b8350d # v0.3.4
     with:
       verify-paths: "Sources"
       emit-smt2: "Proofs/smt"

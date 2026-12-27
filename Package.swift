@@ -30,7 +30,7 @@ let regexDependency: Package.Dependency = .package(
 )
 let contractsDependency: Package.Dependency = .package(
     url: "https://github.com/g-cqd/Contracts.git",
-    from: "0.2.8"
+    from: "0.2.9"
 )
 
 #if os(macOS)
